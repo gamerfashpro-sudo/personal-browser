@@ -16,6 +16,7 @@ $unz = Join-Path $Work 'unz'
 if (Test-Path $unz) { Remove-Item $unz -Recurse -Force }
 Expand-Archive $zip.FullName $unz
 $exe = Get-ChildItem $unz -Recurse -Filter firefox.exe | Select-Object -First 1
+if (-not $exe) { throw ('firefox.exe not found in ' + $zip.Name + '; files: ' + ((Get-ChildItem $unz -Recurse -File | Select-Object -First 15 | ForEach-Object { $_.FullName.Substring($unz.Length) }) -join ', ')) }
 $appDir = Join-Path $Work 'app'
 if (Test-Path $appDir) { Remove-Item $appDir -Recurse -Force }
 Move-Item $exe.DirectoryName $appDir

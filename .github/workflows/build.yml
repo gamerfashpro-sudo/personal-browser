@@ -85,7 +85,6 @@ jobs:
           $lines = @(
             'ac_add_options --enable-artifact-builds',
             'ac_add_options --with-branding=browser/branding/pb',
-            'ac_add_options --with-app-basename=PersonalBrowser',
             'mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-artifact'
           )
           if ($env:SB_KEY) {
