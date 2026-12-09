@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c363a"/><stop offset="1" stop-color="#161a1c"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.30"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="12" y="12" width="232" height="232" rx="58"/></clipPath>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="58" fill="url(#base)"/>
+  <rect x="12" y="12" width="232" height="104" fill="url(#sheen)" clip-path="url(#tile)"/>
+  <rect x="13" y="13" width="230" height="230" rx="57" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>
+  <circle cx="128" cy="128" r="60" fill="none" stroke="#3db2a6" stroke-width="22" stroke-linecap="round"
+          stroke-dasharray="290 90" transform="rotate(-3 128 128)"/>
+  <circle cx="170.4" cy="85.6" r="15" fill="#e4e6e3"/>
+</svg>

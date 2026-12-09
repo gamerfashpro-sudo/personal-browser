@@ -3,6 +3,8 @@ param([Parameter(Mandatory)][string]$Source)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 
+& (Join-Path $PSScriptRoot 'make-branding.ps1') -Source $Source
+
 $overlay = Join-Path $root 'overlay'
 if (Test-Path $overlay) { Copy-Item (Join-Path $overlay '*') $Source -Recurse -Force }
 

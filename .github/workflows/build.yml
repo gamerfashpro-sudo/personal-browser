@@ -1,34 +1,34 @@
-# Builds the Firefox pinned in config/upstream.json (artifact mode) with our overlay/ and patches/ applied, then checks it.
-# Stage 2 proved the pipeline on unmodified Firefox (docs/03-etap2.md).
-name: Test build
+# Builds the Firefox pinned in config/upstream.json (artifact mode) with our overlay/ and patches/ applied,
+# packages it (portable zip + installer), installs it silently and checks the installed browser.
+# A commit message containing [release] also publishes a pre-release on GitHub.
+name: Build and release
 
 on:
   workflow_dispatch:
   push:
-    branches: [stage-3]
-    paths:
-      - .github/workflows/build.yml
-      - scripts/**
-      - config/**
-      - overlay/**
-      - patches/**
+    branches: [stage-3, main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-build
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     permissions:
-      contents: write   # only to publish snapshots to the ci-results branch
+      contents: write   # publish snapshots to ci-results and create releases
     runs-on: windows-2025
     timeout-minutes: 180
     defaults:
       run:
         shell: pwsh
+    env:
+      LABEL: 0.1.0-alpha.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
 
@@ -44,7 +44,7 @@ jobs:
           "MOZILLABUILD=C:\mozilla-build" >> $env:GITHUB_ENV
           Publish-Note notice 'Disk before' (Get-DiskReport)
 
-      - name: Install MozillaBuild
+      - name: Install MozillaBuild and Inno Setup
         run: |
           . ./scripts/ci/common.ps1
           $setup = "$env:RUNNER_TEMP\MozillaBuildSetup.exe"
@@ -54,6 +54,9 @@ jobs:
             Publish-Note error 'MozillaBuild' "install failed, exit code $($p.ExitCode)"
             exit 1
           }
+          Invoke-Logged innosetup { choco install innosetup --no-progress -y }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { Publish-Note error 'Inno Setup' "not found at $iscc"; exit 1 }
 
       - name: Get Firefox source
         run: |
@@ -74,11 +77,24 @@ jobs:
           Invoke-Logged apply { ./scripts/apply-source.ps1 -Source $env:SRC }
 
       - name: Bootstrap
+        env:
+          SB_KEY: ${{ secrets.GOOGLE_SAFEBROWSING_API_KEY }}
         run: |
           . ./scripts/ci/common.ps1
           Set-Location $env:SRC
-          "ac_add_options --enable-artifact-builds`nmk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-artifact`n" |
-            Set-Content mozconfig -NoNewline
+          $lines = @(
+            'ac_add_options --enable-artifact-builds',
+            'ac_add_options --with-branding=browser/branding/pb',
+            'ac_add_options --with-app-basename=PersonalBrowser',
+            'mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-artifact'
+          )
+          if ($env:SB_KEY) {
+            $keyFile = Join-Path $env:WORK 'google-safebrowsing.key'
+            [IO.File]::WriteAllText($keyFile, $env:SB_KEY.Trim())
+            $lines += 'ac_add_options --with-google-safebrowsing-api-keyfile=' + ($keyFile -replace '\\', '/')
+            "SB_STATE=with key" >> $env:GITHUB_ENV
+          } else { "SB_STATE=no key" >> $env:GITHUB_ENV }
+          ($lines -join "`n") + "`n" | Set-Content mozconfig -NoNewline
           Invoke-Logged bootstrap { C:\mozilla-build\python3\python.exe mach --no-interactive bootstrap --application-choice browser_artifact_mode }
 
       - name: Build
@@ -94,23 +110,36 @@ jobs:
           Set-Location $env:SRC
           Invoke-Logged package { C:\mozilla-build\python3\python.exe mach package }
 
-      - name: Smoke test (version and opening real sites)
+      - name: Assemble portable zip and installer
+        run: ./scripts/ci/package.ps1 -Src $env:SRC -Work $env:WORK -Label $env:LABEL -Out out
+
+      - name: Install silently, check, uninstall
         run: |
           . ./scripts/ci/common.ps1
-          $zip = Get-ChildItem "$env:SRC\obj-artifact\dist" -Filter '*.win64.zip' | Select-Object -First 1
-          if (-not $zip) { Publish-Note error 'Package' 'no win64 zip in dist'; exit 1 }
-          New-Item -ItemType Directory -Force out, "$env:WORK\unpacked" | Out-Null
-          Copy-Item $zip.FullName out
-          Expand-Archive $zip.FullName "$env:WORK\unpacked"
-          $exe = Get-ChildItem "$env:WORK\unpacked" -Recurse -Filter firefox.exe | Select-Object -First 1
-          $version = (Select-String -Path (Join-Path $exe.DirectoryName application.ini) -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
-          Publish-Note notice 'Package' "$($zip.Name); application.ini version=$version"
-          ./scripts/ci/webdriver-check.ps1 -Binary $exe.FullName -ExpectedVersion $version
+          $dir = "$env:WORK\installed"
+          $p = Start-Process $env:INSTALLER -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\firefox.exe")) { Publish-Note error 'Installer' "exit code $($p.ExitCode)"; exit 1 }
+          $version = (Select-String -Path "$dir\application.ini" -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
           $pin = Get-Content config/upstream.json -Raw | ConvertFrom-Json
           if ($pin.tag -notlike "FIREFOX_$($version.Replace('.', '_'))esr_*") {
             Publish-Note error 'Version' "built $version, pinned tag $($pin.tag)"
             exit 1
           }
+          ./scripts/ci/webdriver-check.ps1 -Binary "$dir\firefox.exe" -ExpectedVersion $version -ExpectBrand 'Personal Browser' -ExpectLocale ru -ProfileDir "$env:WORK\profile-installed"
+          $u = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          Start-Sleep -Seconds 3
+          if (Test-Path "$dir\firefox.exe") { Publish-Note error 'Uninstall' "firefox.exe still present, exit code $($u.ExitCode)"; exit 1 }
+          Publish-Note notice 'Installer' 'silent install, browser check and uninstall passed'
+
+      - name: Check the portable zip layout
+        run: |
+          . ./scripts/ci/common.ps1
+          $t = Join-Path $env:WORK 'portable-check'
+          Expand-Archive $env:PORTABLE $t
+          foreach ($f in 'PersonalBrowser\PersonalBrowser.cmd', 'PersonalBrowser\app\firefox.exe', 'PersonalBrowser\app\distribution\policies.json') {
+            if (-not (Test-Path (Join-Path $t $f))) { Publish-Note error 'Portable' "missing $f"; exit 1 }
+          }
+          Publish-Note notice 'Portable' 'layout ok'
 
       - name: Publish snapshots to ci-results branch
         if: always()
@@ -131,6 +160,33 @@ jobs:
           git -C $dir commit -q -m "Snapshots of run $env:GITHUB_RUN_ID"
           git -C $dir push --force "https://x-access-token:$($env:TOKEN)@github.com/$($env:REPO).git" ci-results
           if ($LASTEXITCODE -ne 0) { Write-Host '::warning title=Snapshots::push to ci-results failed'; exit 0 }
+
+      - name: Publish GitHub pre-release
+        if: success() && contains(github.event.head_commit.message, '[release]')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $notes = @"
+          Тестовая сборка. Это ещё не готовый браузер: интерфейс пока в основном стандартный, свой дизайн в работе.
+
+          **Что внутри:** Firefox 153 ESR (движок Gecko) без изменений в движке, тёмная тема и русский язык по умолчанию, свой значок и имя.
+
+          **Чего пока нет или что не проверено:**
+          - Вертикальные вкладки, стекло и своя стартовая страница ещё не сделаны.
+          - Защита от фишинга Google (Safe Browsing): $env:SB_STATE.
+          - Автообновлений нет: обновления безопасности Firefox нужно подтягивать пересборкой. Для этого придёт новый релиз.
+          - Установщик без цифровой подписи: Windows SmartScreen может предупредить.
+          - Исполняемый файл пока называется firefox.exe, а значок окна в панели задач может быть прежним.
+
+          **Файлы:** `-setup.exe` ставится без прав администратора и удаляется через «Приложения». `-portable.zip` не ставится: распакуйте и запустите PersonalBrowser.cmd, профиль лежит рядом в папке data. Контрольные суммы в SHA256SUMS.txt.
+
+          Исходный код наших изменений: https://github.com/$env:GH_REPO/tree/$env:GITHUB_SHA. База: Firefox $((Get-Content config/upstream.json -Raw | ConvertFrom-Json).tag), лицензия MPL 2.0. Сборка неофициальная и не связана с Mozilla.
+          "@
+          $notesFile = Join-Path $env:RUNNER_TEMP 'notes.md'
+          [IO.File]::WriteAllText($notesFile, ($notes -replace '(?m)^ {10}', ''), (New-Object Text.UTF8Encoding $false))
+          gh release create "v$env:LABEL" $env:INSTALLER $env:PORTABLE out/SHA256SUMS.txt --target $env:GITHUB_SHA --prerelease --title "Personal Browser $env:LABEL (тестовая сборка)" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error title=Release::gh release create failed'; exit 1 }
 
       - uses: actions/upload-artifact@v7
         if: always()
