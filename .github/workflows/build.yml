@@ -1,20 +1,23 @@
-# Stage 2: build the UNMODIFIED Firefox pinned in config/upstream.json (artifact mode) and smoke-test it.
-name: Stock Firefox test build
+# Builds the Firefox pinned in config/upstream.json (artifact mode) with our overlay/ and patches/ applied, then checks it.
+# Stage 2 proved the pipeline on unmodified Firefox (docs/03-etap2.md).
+name: Test build
 
 on:
   workflow_dispatch:
   push:
-    branches: [stage-2]
+    branches: [stage-3]
     paths:
-      - .github/workflows/stock-firefox.yml
-      - scripts/ci/**
-      - config/upstream.json
+      - .github/workflows/build.yml
+      - scripts/**
+      - config/**
+      - overlay/**
+      - patches/**
 
 permissions:
   contents: read
 
 concurrency:
-  group: stock-firefox
+  group: test-build
   cancel-in-progress: true
 
 jobs:
@@ -63,6 +66,11 @@ jobs:
             exit 1
           }
 
+      - name: Apply our changes
+        run: |
+          . ./scripts/ci/common.ps1
+          Invoke-Logged apply { ./scripts/apply-source.ps1 -Source $env:SRC }
+
       - name: Bootstrap
         run: |
           . ./scripts/ci/common.ps1
@@ -105,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: stock-firefox
+          name: build-output
           path: out/
           retention-days: 3
           if-no-files-found: ignore

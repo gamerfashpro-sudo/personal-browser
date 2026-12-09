@@ -1,0 +1,46 @@
+/* Design tokens of the browser (temporary name: personal-browser).
+ * Source of truth for colors, shape, density and motion. Component styles must read
+ * these variables instead of hard-coding values. See docs/04-dizain-sistema.md. */
+
+:root {
+  /* Color: surfaces, text, accent. light-dark() follows the active browser theme. */
+  --pb-bg: light-dark(#f3f5f6, #1a1d1f);
+  --pb-surface: light-dark(#ffffff, #22262a);
+  --pb-line: light-dark(#d3d9dd, #343a40);
+  --pb-text: light-dark(#1c2124, #e4e6e3);
+  --pb-text-muted: light-dark(#586369, #9aa1a6);
+  --pb-accent: light-dark(#0e7c73, #3db2a6);
+  --pb-danger: light-dark(#b3382f, #e5736b);
+
+  /* Shape: three radii by role, never one radius for everything. */
+  --pb-radius-control: 4px;
+  --pb-radius-field: 6px;
+  --pb-radius-panel: 8px;
+
+  /* Spacing: 4px grid. */
+  --pb-space-1: 4px;
+  --pb-space-2: 8px;
+  --pb-space-3: 12px;
+  --pb-space-4: 16px;
+
+  /* Density (compact is the default). */
+  --pb-toolbar-height: 36px;
+  --pb-tab-height: 32px;
+
+  /* Type. A custom typeface is a separate decision (needs bundling and a license check). */
+  --pb-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --pb-text-size: 13px;
+  --pb-text-size-small: 12px;
+
+  /* Motion: short, answers a user action only. */
+  --pb-duration-fast: 120ms;
+  --pb-duration: 200ms;
+  --pb-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pb-duration-fast: 0ms;
+    --pb-duration: 0ms;
+  }
+}

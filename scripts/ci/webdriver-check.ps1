@@ -8,7 +8,7 @@ $driver = Start-Process (Join-Path $env:GECKOWEBDRIVER geckodriver.exe) -Argumen
 $base = 'http://127.0.0.1:4444'
 $session = $null
 try {
-    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = @{ binary = $Binary; args = @('-headless') } } } } |
+    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = @{ binary = $Binary; args = @('-headless', '-remote-allow-system-access') } } } } |
         ConvertTo-Json -Depth 6
     Start-Sleep -Seconds 3
     $new = Invoke-RestMethod "$base/session" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 180
@@ -27,6 +27,22 @@ try {
         if ($title -notlike "*$($site.title)*") { throw "$($site.url): unexpected title '$title'" }
         $results += "$($site.url) -> '$title'"
     }
+    # Browser UI (chrome context): our design tokens must be loaded and must resolve to a real color.
+    Invoke-RestMethod "$session/moz/context" -Method Post -Body (@{ context = 'chrome' } | ConvertTo-Json) -ContentType 'application/json' | Out-Null
+    $probe = @{ args = @(); script = @'
+const d = document.createElement("div");
+document.documentElement.appendChild(d);
+d.style.color = "var(--pb-accent)";
+const color = getComputedStyle(d).color;
+d.remove();
+return { doc: document.documentURI, raw: getComputedStyle(document.documentElement).getPropertyValue("--pb-accent").trim(), color };
+'@ } | ConvertTo-Json
+    $ui = (Invoke-RestMethod "$session/execute/sync" -Method Post -Body $probe -ContentType 'application/json' -TimeoutSec 60).value
+    if ($ui.doc -ne 'chrome://browser/content/browser.xhtml') { throw "unexpected chrome document: $($ui.doc)" }
+    if ($ui.raw -notlike '*0e7c73*') { throw "token --pb-accent not loaded, raw value '$($ui.raw)'" }
+    if ($ui.color -notin 'rgb(14, 124, 115)', 'rgb(61, 178, 166)') { throw "token --pb-accent resolved to '$($ui.color)'" }
+    $results += "UI token --pb-accent: $($ui.raw) -> $($ui.color)"
+    Invoke-RestMethod "$session/moz/context" -Method Post -Body (@{ context = 'content' } | ConvertTo-Json) -ContentType 'application/json' | Out-Null
     $png = (Invoke-RestMethod "$session/screenshot" -TimeoutSec 60).value
     [IO.File]::WriteAllBytes((Join-Path (Get-Location) 'out\wikipedia.png'), [Convert]::FromBase64String($png))
     Publish-Note notice 'Browser check' ($results -join "`n")
