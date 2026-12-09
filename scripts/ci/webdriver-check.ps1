@@ -22,7 +22,8 @@ function Start-Browser {
     $browserArgs = @('-headless', '-width', '1280', '-height', '800')
     if ($ProfileDir) { $browserArgs += @('-profile', $ProfileDir) }
     $firefoxOptions = @{ binary = $Binary; args = $browserArgs }
-    if ($ExpectLocale) { $firefoxOptions.prefs = @{ 'intl.locale.requested' = $ExpectLocale } }
+    # The driver writes its own test prefs (locale en-US, distribution add-ons off); restore the real defaults.
+    if ($ExpectLocale) { $firefoxOptions.prefs = @{ 'intl.locale.requested' = $ExpectLocale; 'extensions.installDistroAddons' = $true } }
     $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = $firefoxOptions } } } | ConvertTo-Json -Depth 6
     $new = Invoke-RestMethod "$base/session" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 240
     $script:session = "$base/session/$($new.value.sessionId)"
@@ -56,6 +57,8 @@ try {
         # First start on a fresh profile installs the bundled language pack; the language applies from the next start.
         New-Item -ItemType Directory -Force $ProfileDir | Out-Null
         Start-Browser | Out-Null
+        Set-Context 'chrome'
+        $firstLocale = Invoke-Chrome 'return Services.locale.appLocaleAsBCP47;'
         Start-Sleep -Seconds 10
         Stop-Browser
     }
@@ -63,6 +66,7 @@ try {
     $version = Start-Browser
     if ($version -ne $ExpectedVersion) { throw "browser version $version, expected $ExpectedVersion" }
     $results = @("browserVersion=$version")
+    if ($ProfileDir) { $results += "locale on the very first start of a new profile: $firstLocale" }
 
     $sites = @(
         @{ url = 'https://example.com/'; title = 'Example Domain' },
