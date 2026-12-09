@@ -124,7 +124,7 @@ jobs:
             Publish-Note error 'Version' "built $version, pinned tag $($pin.tag)"
             exit 1
           }
-          ./scripts/ci/webdriver-check.ps1 -Binary "$dir\firefox.exe" -ExpectedVersion $version -ExpectBrand 'Personal Browser' -ExpectLocale ru -ProfileDir "$env:WORK\profile-installed"
+          ./scripts/ci/webdriver-check.ps1 -Binary "$dir\firefox.exe" -ExpectedVersion $version -ExpectBrand 'Personal Browser' -ExpectLocale ru -ProfileDir "$env:APPDATA\PersonalBrowser\Profile"
           $u = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           Start-Sleep -Seconds 3
           if (Test-Path "$dir\firefox.exe") { Publish-Note error 'Uninstall' "firefox.exe still present, exit code $($u.ExitCode)"; exit 1 }

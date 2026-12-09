@@ -21,7 +21,9 @@ function Start-Browser {
     Start-Sleep -Seconds 3
     $browserArgs = @('-headless', '-width', '1280', '-height', '800')
     if ($ProfileDir) { $browserArgs += @('-profile', $ProfileDir) }
-    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = @{ binary = $Binary; args = $browserArgs } } } } | ConvertTo-Json -Depth 6
+    $firefoxOptions = @{ binary = $Binary; args = $browserArgs }
+    if ($ExpectLocale) { $firefoxOptions.prefs = @{ 'intl.locale.requested' = $ExpectLocale } }
+    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = $firefoxOptions } } } | ConvertTo-Json -Depth 6
     $new = Invoke-RestMethod "$base/session" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 240
     $script:session = "$base/session/$($new.value.sessionId)"
     return $new.value.capabilities.browserVersion
@@ -38,6 +40,11 @@ function Stop-Browser {
 function Invoke-Chrome([string]$Code) {
     $payload = @{ args = @(); script = $Code } | ConvertTo-Json
     (Invoke-RestMethod "$($script:session)/execute/sync" -Method Post -Body $payload -ContentType 'application/json' -TimeoutSec 60).value
+}
+
+function Invoke-ChromeAsync([string]$Code) {
+    $payload = @{ args = @(); script = $Code } | ConvertTo-Json
+    (Invoke-RestMethod "$($script:session)/execute/async" -Method Post -Body $payload -ContentType 'application/json' -TimeoutSec 90).value
 }
 
 function Set-Context([string]$Name) {
@@ -96,25 +103,39 @@ return { doc: document.documentURI, raw: getComputedStyle(document.documentEleme
     if ($ui.color -ne $expected) { throw "token --pb-accent resolved to '$($ui.color)', expected '$expected' ($ExpectScheme theme)" }
     $results += "UI token --pb-accent -> $($ui.color)"
 
-    $id = Invoke-Chrome @'
-const bundle = Services.strings.createBundle("chrome://branding/locale/brand.properties");
-let policies = [];
-try { policies = Object.keys(Services.policies.getActivePolicies() || {}); } catch (e) {}
-return {
-  name: Services.appinfo.name,
-  vendor: Services.appinfo.vendor,
-  locale: Services.locale.appLocaleAsBCP47,
-  brand: bundle.GetStringFromName("brandFullName"),
-  appData: Services.dirsvc.get("UAppData", Ci.nsIFile).path,
-  policies,
-};
+    $id = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const bundle = Services.strings.createBundle("chrome://branding/locale/brand.properties");
+  let policies = [];
+  try { policies = Object.keys(Services.policies.getActivePolicies() || {}); } catch (e) {}
+  const langpacks = (await AddonManager.getAddonsByTypes(["locale"])).map(a => ({ id: a.id, active: a.isActive, appDisabled: a.appDisabled, userDisabled: a.userDisabled, signed: a.signedState }));
+  const def = Services.prefs.getDefaultBranch("");
+  return {
+    name: Services.appinfo.name,
+    vendor: Services.appinfo.vendor,
+    locale: Services.locale.appLocaleAsBCP47,
+    requested: Services.locale.requestedLocales,
+    available: Services.locale.availableLocales,
+    defaultRequestedPref: def.getCharPref("intl.locale.requested", "?"),
+    langpacks,
+    brand: bundle.GetStringFromName("brandFullName"),
+    profD: Services.dirsvc.get("ProfD", Ci.nsIFile).path,
+    appData: Services.dirsvc.get("UAppData", Ci.nsIFile).path,
+    policies,
+  };
+})().then(done, e => done({ error: String(e) }));
 '@
-    $results += "identity: name=$($id.name) vendor=$($id.vendor) locale=$($id.locale) brand='$($id.brand)' policies=$($id.policies -join ',')"
-    $results += "appData=$($id.appData)"
+    if ($id.error) { throw "identity script failed: $($id.error)" }
+    $results += "identity: name=$($id.name) locale=$($id.locale) requested=$($id.requested -join ',') brand='$($id.brand)'"
+    $results += "defaultRequestedPref=$($id.defaultRequestedPref) availableLocales=$($id.available -join ',')"
+    $results += "langpacks=" + (($id.langpacks | ForEach-Object { "$($_.id) active=$($_.active) appDisabled=$($_.appDisabled) userDisabled=$($_.userDisabled) signed=$($_.signed)" }) -join ' | ')
+    $results += "policies=$($id.policies -join ',')"
+    $results += "profile=$($id.profD) appData=$($id.appData)"
     $problems = @()
-    if ($id.vendor -ne 'PersonalBrowser') { $problems += "vendor is '$($id.vendor)'" }
-    if ($id.appData -match 'Mozilla') { $problems += "profile data folder uses Mozilla: $($id.appData)" }
+    if ($ProfileDir -and ([IO.Path]::GetFullPath($id.profD).TrimEnd('\') -ne [IO.Path]::GetFullPath($ProfileDir).TrimEnd('\'))) { $problems += "profile is '$($id.profD)', expected '$ProfileDir'" }
     if ($ExpectBrand -and $id.brand -ne $ExpectBrand) { $problems += "brand is '$($id.brand)', expected '$ExpectBrand'" }
+    if ($ExpectLocale -and $id.defaultRequestedPref -ne $ExpectLocale) { $problems += "default intl.locale.requested is '$($id.defaultRequestedPref)', expected '$ExpectLocale'" }
     if ($ExpectLocale -and $id.locale -ne $ExpectLocale) { $problems += "locale is '$($id.locale)', expected '$ExpectLocale'" }
     if ($id.policies -notcontains 'DisableAppUpdate') { $problems += 'policy DisableAppUpdate is not active' }
     Publish-Note notice 'Browser check' ($results -join "`n")

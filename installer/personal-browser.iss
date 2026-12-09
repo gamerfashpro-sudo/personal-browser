@@ -32,8 +32,8 @@ Name: "desktopicon"; Description: "Создать ярлык на рабочем
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\firefox.exe"; IconFilename: "{app}\pb.ico"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\firefox.exe"; IconFilename: "{app}\pb.ico"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{userappdata}\PersonalBrowser\Profile"""; IconFilename: "{app}\pb.ico"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{userappdata}\PersonalBrowser\Profile"""; IconFilename: "{app}\pb.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\firefox.exe"; Description: "Запустить {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\firefox.exe"; Parameters: "-profile ""{userappdata}\PersonalBrowser\Profile"""; Description: "Запустить {#AppName}"; Flags: nowait postinstall skipifsilent
