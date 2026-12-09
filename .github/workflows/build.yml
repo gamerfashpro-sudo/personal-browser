@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: write   # only to publish snapshots to the ci-results branch
     runs-on: windows-2025
     timeout-minutes: 180
     defaults:
@@ -109,6 +111,26 @@ jobs:
             Publish-Note error 'Version' "built $version, pinned tag $($pin.tag)"
             exit 1
           }
+
+      - name: Publish snapshots to ci-results branch
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          $pngs = Get-ChildItem out -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $pngs) { Write-Host 'no snapshots'; exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'results'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item $pngs.FullName $dir
+          "run=$env:GITHUB_RUN_ID commit=$env:GITHUB_SHA" | Set-Content (Join-Path $dir 'INFO.txt')
+          git -C $dir init -q -b ci-results
+          git -C $dir config user.name 'ci'
+          git -C $dir config user.email 'ci@users.noreply.github.com'
+          git -C $dir add -A
+          git -C $dir commit -q -m "Snapshots of run $env:GITHUB_RUN_ID"
+          git -C $dir push --force "https://x-access-token:$($env:TOKEN)@github.com/$($env:REPO).git" ci-results
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning title=Snapshots::push to ci-results failed'; exit 0 }
 
       - uses: actions/upload-artifact@v7
         if: always()

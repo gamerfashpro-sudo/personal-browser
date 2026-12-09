@@ -1,6 +1,6 @@
 ﻿# Starts the built browser through geckodriver (preinstalled on GitHub runners),
 # opens real sites and checks version and page titles.
-param([Parameter(Mandatory)][string]$Binary, [Parameter(Mandatory)][string]$ExpectedVersion)
+param([Parameter(Mandatory)][string]$Binary, [Parameter(Mandatory)][string]$ExpectedVersion, [ValidateSet('dark','light')][string]$ExpectScheme = 'dark')
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/common.ps1"
 
@@ -8,7 +8,7 @@ $driver = Start-Process (Join-Path $env:GECKOWEBDRIVER geckodriver.exe) -Argumen
 $base = 'http://127.0.0.1:4444'
 $session = $null
 try {
-    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = @{ binary = $Binary; args = @('-headless') } } } } |
+    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = @{ binary = $Binary; args = @('-headless', '-width', '1280', '-height', '800') } } } } |
         ConvertTo-Json -Depth 6
     Start-Sleep -Seconds 3
     $new = Invoke-RestMethod "$base/session" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 180
@@ -38,9 +38,20 @@ d.remove();
 return { doc: document.documentURI, raw: getComputedStyle(document.documentElement).getPropertyValue("--pb-accent").trim(), color };
 '@ } | ConvertTo-Json
     $ui = (Invoke-RestMethod "$session/execute/sync" -Method Post -Body $probe -ContentType 'application/json' -TimeoutSec 60).value
+    # Snapshot of the browser window itself (UI only: page content lives in another process and is not drawn).
+    $shotScript = @{ args = @(); script = @'
+const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+c.width = window.innerWidth; c.height = window.innerHeight;
+c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
+return c.toDataURL("image/png");
+'@ } | ConvertTo-Json
+    $dataUrl = (Invoke-RestMethod "$session/execute/sync" -Method Post -Body $shotScript -ContentType 'application/json' -TimeoutSec 60).value
+    [IO.File]::WriteAllBytes((Join-Path (Get-Location) 'out\window-ui.png'), [Convert]::FromBase64String($dataUrl.Substring($dataUrl.IndexOf(',') + 1)))
+
     if ($ui.doc -ne 'chrome://browser/content/browser.xhtml') { throw "unexpected chrome document: $($ui.doc)" }
     if ($ui.raw -notlike '*0e7c73*') { throw "token --pb-accent not loaded, raw value '$($ui.raw)'" }
-    if ($ui.color -notin 'rgb(14, 124, 115)', 'rgb(61, 178, 166)') { throw "token --pb-accent resolved to '$($ui.color)'" }
+    $expected = if ($ExpectScheme -eq 'dark') { 'rgb(61, 178, 166)' } else { 'rgb(14, 124, 115)' }
+    if ($ui.color -ne $expected) { throw "token --pb-accent resolved to '$($ui.color)', expected '$expected' ($ExpectScheme theme)" }
     $results += "UI token --pb-accent: $($ui.raw) -> $($ui.color)"
     Invoke-RestMethod "$session/moz/context" -Method Post -Body (@{ context = 'content' } | ConvertTo-Json) -ContentType 'application/json' | Out-Null
     $png = (Invoke-RestMethod "$session/screenshot" -TimeoutSec 60).value
