@@ -132,6 +132,32 @@ const done = arguments[arguments.length - 1];
     $results += "langpacks=" + (($id.langpacks | ForEach-Object { "$($_.id) active=$($_.active) appDisabled=$($_.appDisabled) userDisabled=$($_.userDisabled) signed=$($_.signed)" }) -join ' | ')
     $results += "policies=$($id.policies -join ',')"
     $results += "profile=$($id.profD) appData=$($id.appData)"
+    if ($ExpectLocale -and -not $id.langpacks) {
+        # Language pack missing: collect facts about why (console messages, folders, a manual install attempt).
+        $diag = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const out = {};
+  out.console = Services.console.getMessageArray().map(m => m.message).filter(m => /xpi|addons|langpack|distribution|signature|extension/i.test(m)).slice(0, 12).map(m => m.slice(0, 220));
+  const dist = Services.dirsvc.get("XREAppDist", Ci.nsIFile);
+  out.distDir = dist.path + " exists=" + dist.exists();
+  try { out.distExtensions = await IOUtils.getChildren(PathUtils.join(dist.path, "extensions")); } catch (e) { out.distExtensions = String(e).slice(0, 120); }
+  const prof = Services.dirsvc.get("ProfD", Ci.nsIFile).path;
+  try { out.profileExtensions = await IOUtils.getChildren(PathUtils.join(prof, "extensions")); } catch (e) { out.profileExtensions = "none: " + String(e).slice(0, 80); }
+  out.installedPref = Services.prefs.getBoolPref("extensions.installedDistroAddon.langpack-ru@firefox.mozilla.org", null);
+  out.installDistroPref = Services.prefs.getBoolPref("extensions.installDistroAddons", null);
+  try {
+    const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    f.initWithPath(PathUtils.join(dist.path, "extensions", "langpack-ru@firefox.mozilla.org.xpi"));
+    const inst = await AddonManager.getInstallForFile(f, "application/x-xpinstall");
+    out.installState = inst.state + " error=" + inst.error;
+    try { const addon = await inst.install(); out.installed = addon && addon.id; } catch (e) { out.installFailed = String(e).slice(0, 160) + " error=" + inst.error + " state=" + inst.state; }
+  } catch (e) { out.manual = String(e).slice(0, 200); }
+  return out;
+})().then(done, e => done({ error: String(e) }));
+'@
+        $results += "DIAG " + ($diag | ConvertTo-Json -Depth 4 -Compress)
+    }
     $problems = @()
     if ($ProfileDir -and ([IO.Path]::GetFullPath($id.profD).TrimEnd('\') -ne [IO.Path]::GetFullPath($ProfileDir).TrimEnd('\'))) { $problems += "profile is '$($id.profD)', expected '$ProfileDir'" }
     if ($ExpectBrand -and $id.brand -ne $ExpectBrand) { $problems += "brand is '$($id.brand)', expected '$ExpectBrand'" }
