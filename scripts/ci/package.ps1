@@ -51,6 +51,7 @@ Copy-Item (Join-Path $repo 'branding\pb.ico') $appDir
 Publish-Note notice 'Language pack' "$langId, sha512 verified"
 
 New-Item -ItemType Directory -Force $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
 
 # Portable: app files plus a launcher that keeps the profile next to them.
 $portRoot = Join-Path $Work 'portable'
