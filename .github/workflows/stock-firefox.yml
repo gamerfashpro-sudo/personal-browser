@@ -84,25 +84,23 @@ jobs:
           Set-Location $env:SRC
           Invoke-Logged package { C:\mozilla-build\python3\python.exe mach package }
 
-      - name: Smoke test (version and opening a real site)
+      - name: Smoke test (version and opening real sites)
         run: |
           . ./scripts/ci/common.ps1
           $zip = Get-ChildItem "$env:SRC\obj-artifact\dist" -Filter '*.win64.zip' | Select-Object -First 1
           if (-not $zip) { Publish-Note error 'Package' 'no win64 zip in dist'; exit 1 }
-          New-Item -ItemType Directory -Force out, "$env:WORK\unpacked", "$env:WORK\profile" | Out-Null
+          New-Item -ItemType Directory -Force out, "$env:WORK\unpacked" | Out-Null
           Copy-Item $zip.FullName out
           Expand-Archive $zip.FullName "$env:WORK\unpacked"
           $exe = Get-ChildItem "$env:WORK\unpacked" -Recurse -Filter firefox.exe | Select-Object -First 1
           $version = (Select-String -Path (Join-Path $exe.DirectoryName application.ini) -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
-          $shot = Join-Path (Get-Location) 'out\example-com.png'
-          $browserArgs = '--wait-for-browser', '-no-remote', '-profile', "$env:WORK\profile", '--headless', '--window-size=800,500', '--screenshot', $shot, 'https://example.com'
-          $p = Start-Process $exe.FullName -ArgumentList $browserArgs -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill($true); Publish-Note error 'Smoke test' 'browser did not exit in 180 s'; exit 1 }
-          if (-not (Test-Path $shot)) { Publish-Note error 'Smoke test' "no screenshot, exit code $($p.ExitCode)"; exit 1 }
-          Publish-Note notice 'Result' "version=$version; package=$($zip.Name); screenshot bytes=$((Get-Item $shot).Length)"
-          # A screenshot also exists for error pages, so publish it for a visual check.
-          $bytes = [IO.File]::ReadAllBytes($shot)
-          if ($bytes.Length -lt 40000) { Publish-Note notice 'Screenshot base64' ([Convert]::ToBase64String($bytes)) }
+          Publish-Note notice 'Package' "$($zip.Name); application.ini version=$version"
+          ./scripts/ci/webdriver-check.ps1 -Binary $exe.FullName -ExpectedVersion $version
+          $pin = Get-Content config/upstream.json -Raw | ConvertFrom-Json
+          if ($pin.tag -notlike "FIREFOX_$($version.Replace('.', '_'))esr_*") {
+            Publish-Note error 'Version' "built $version, pinned tag $($pin.tag)"
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v7
         if: always()
