@@ -4,11 +4,11 @@ param([Parameter(Mandatory)][string]$Binary, [Parameter(Mandatory)][string]$Expe
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/common.ps1"
 
-$driver = Start-Process (Join-Path $env:GECKOWEBDRIVER geckodriver.exe) -ArgumentList '--port', '4444' -PassThru
+$driver = Start-Process (Join-Path $env:GECKOWEBDRIVER geckodriver.exe) -ArgumentList '--port', '4444', '--allow-system-access' -PassThru
 $base = 'http://127.0.0.1:4444'
 $session = $null
 try {
-    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = @{ binary = $Binary; args = @('-headless', '-remote-allow-system-access') } } } } |
+    $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = @{ binary = $Binary; args = @('-headless') } } } } |
         ConvertTo-Json -Depth 6
     Start-Sleep -Seconds 3
     $new = Invoke-RestMethod "$base/session" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 180
