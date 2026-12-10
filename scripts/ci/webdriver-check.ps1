@@ -267,10 +267,16 @@ const done = arguments[arguments.length - 1];
     tm = m ? JSON.stringify(b.formatPattern(m.value, {}, [])) : "(no message)";
   } catch (e) { tm = "error: " + e; }
   const props = Services.strings.createBundle("chrome://branding/locale/brand.properties").GetStringFromName("brandFullName");
-  return { moves: PbBrand.moves || 0, stuck: PbBrand.stuck || "", applied: PbBrand.applied, error: PbBrand.lastError, names, tm, props, title: document.title, titleDefault: document.documentElement.getAttribute("data-title-default") };
+  let ftlTitle = null;
+  try { ftlTitle = window.gBrowser.tabLocalization.formatValueSync("tabbrowser-main-window-title"); } catch (e) { ftlTitle = "error: " + e; }
+  const titleBefore = document.title;
+  Services.obs.notifyObservers(null, "intl:app-locales-changed");
+  await new Promise(r => window.setTimeout(r, 1000));
+  const titleAfter = document.title;
+  return { moves: PbBrand.moves || 0, stuck: PbBrand.stuck || "", applied: PbBrand.applied, error: PbBrand.lastError, names, tm, props, title: titleBefore, titleAfterNotify: titleAfter, ftlTitle, titleDefault: document.documentElement.getAttribute("data-title-default") };
 })().then(done, e => done({ error: String(e) }));
 '@
-    $results += "brand override: moves=$($br.moves) stuck=$($br.stuck) applied=$($br.applied -join ',') error=$($br.error) props='$($br.props)' trademarkInfo=$($br.tm) title='$($br.title)' titleDefault='$($br.titleDefault)' sources=$($br.names -join ',')"
+    $results += "brand override: moves=$($br.moves) stuck=$($br.stuck) applied=$($br.applied -join ',') error=$($br.error) props='$($br.props)' trademarkInfo=$($br.tm) title='$($br.title)' titleAfterNotify='$($br.titleAfterNotify)' ftlTitle='$($br.ftlTitle)' titleDefault='$($br.titleDefault)' sources=$($br.names -join ',')"
     if ($br.error) { throw "brand override failed: $($br.error)" }
 
     $id = Invoke-ChromeAsync @'
