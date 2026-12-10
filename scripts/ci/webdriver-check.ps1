@@ -149,6 +149,59 @@ const done = arguments[arguments.length - 1];
     }
     Invoke-Chrome 'Services.prefs.setStringPref("pb.ui.style", "graphite"); return true;' | Out-Null
 
+    # Security defaults: our patch values on the default branch, and what strict content blocking really switched on.
+    $sec = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const def = Services.prefs.getDefaultBranch("");
+  const get = (n) => {
+    try {
+      switch (Services.prefs.getPrefType(n)) {
+        case Services.prefs.PREF_BOOL: return Services.prefs.getBoolPref(n);
+        case Services.prefs.PREF_INT: return Services.prefs.getIntPref(n);
+        case Services.prefs.PREF_STRING: return Services.prefs.getStringPref(n);
+      }
+    } catch (e) {}
+    return null;
+  };
+  const getDef = (n) => { try { return def.getBoolPref(n); } catch (e) { try { return def.getStringPref(n); } catch (e2) { return null; } } };
+  const own = ["dom.security.https_only_mode", "privacy.globalprivacycontrol.enabled", "network.prefetch-next", "network.dns.disablePrefetch",
+    "network.predictor.enabled", "media.peerconnection.ice.default_address_only", "browser.contentblocking.category"];
+  const effective = ["browser.contentblocking.category", "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled",
+    "privacy.fingerprintingProtection", "network.cookie.cookieBehavior", "privacy.trackingprotection.socialtracking.enabled",
+    "privacy.trackingprotection.fingerprinting.enabled", "privacy.trackingprotection.cryptomining.enabled", "privacy.bounceTrackingProtection.mode",
+    "network.http.referer.XOriginTrimmingPolicy", "dom.security.https_only_mode", "browser.ml.chat.enabled", "xpinstall.signatures.required"];
+  let ubo = null;
+  for (let i = 0; i < 45 && !ubo; i++) {
+    ubo = await AddonManager.getAddonByID("uBlock0@raymondhill.net");
+    if (!ubo) await new Promise(r => window.setTimeout(r, 2000));
+  }
+  return {
+    own: Object.fromEntries(own.map(n => [n, getDef(n)])),
+    effective: Object.fromEntries(effective.map(n => [n, get(n)])),
+    ubo: ubo ? { version: ubo.version, active: ubo.isActive, signed: ubo.signedState } : null,
+    policies: Object.keys(Services.policies.getActivePolicies() || {}),
+  };
+})().then(done, e => done({ error: String(e) }));
+'@
+    if ($sec.error) { throw "security check script failed: $($sec.error)" }
+    $results += "security own defaults: " + (($sec.own.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ')
+    $results += "security effective: " + (($sec.effective.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ')
+    $results += "policies now: $($sec.policies -join ',')"
+    $wantOwn = @{ 'dom.security.https_only_mode' = $true; 'privacy.globalprivacycontrol.enabled' = $true; 'network.prefetch-next' = $false
+                  'network.dns.disablePrefetch' = $true; 'network.predictor.enabled' = $false; 'media.peerconnection.ice.default_address_only' = $true
+                  'browser.contentblocking.category' = 'strict' }
+    foreach ($k in $wantOwn.Keys) {
+        if ("$($sec.own.$k)" -ne "$($wantOwn[$k])") { throw "default pref $k is '$($sec.own.$k)', expected '$($wantOwn[$k])'" }
+    }
+    $wantEff = @{ 'privacy.trackingprotection.enabled' = $true; 'privacy.query_stripping.enabled' = $true; 'privacy.fingerprintingProtection' = $true
+                  'network.cookie.cookieBehavior' = 5; 'browser.ml.chat.enabled' = $false }
+    $missing = @()
+    foreach ($k in $wantEff.Keys) { if ("$($sec.effective.$k)" -ne "$($wantEff[$k])") { $missing += "$k=$($sec.effective.$k) (want $($wantEff[$k]))" } }
+    if ($missing) { throw "strict protection / policies not in effect: $($missing -join '; ')" }
+    if ($sec.ubo) { $results += "uBlock Origin installed: version $($sec.ubo.version) active=$($sec.ubo.active) signedState=$($sec.ubo.signed)" }
+    else { Publish-Note warning 'Ad blocker' 'uBlock Origin did not install within 90 seconds (needs access to addons.mozilla.org on first start)' }
+
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
 (async () => {

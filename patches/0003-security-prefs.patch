@@ -1,0 +1,21 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index 4251cc05..9592562d 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -3641,3 +3641,16 @@ pref("sidebar.revamp", true);
+ pref("sidebar.verticalTabs", true);
+ // personal-browser: the drag-to-pin promo card shows the Firefox mascot, so it is switched off.
+ pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
++
++// personal-browser: security and privacy defaults (see docs/07-bezopasnost.md).
++// Strict content blocking = tracker blocking in all windows, total cookie protection, fingerprinter blocking,
++// tracking-parameter stripping, referrer trimming, fingerprinting protection, bounce tracking protection.
++pref("browser.contentblocking.category", "strict");
++pref("dom.security.https_only_mode", true);
++pref("privacy.globalprivacycontrol.enabled", true);
++pref("network.prefetch-next", false);
++pref("network.dns.disablePrefetch", true);
++pref("network.predictor.enabled", false);
++pref("media.peerconnection.ice.default_address_only", true);
++pref("browser.vpn_promo.enabled", false);
++pref("browser.discovery.enabled", false);
