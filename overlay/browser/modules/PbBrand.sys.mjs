@@ -10,6 +10,9 @@
 import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
 const SOURCE_NAME = "pb-brand";
+// Sources are grouped by "metasource"; the language pack's group is called "langpack" and a later group wins,
+// so ours has a name that sorts after it.
+const METASOURCE = "zz-personal-browser";
 // The language pack registers its Fluent sources some time after startup and the source registered last wins,
 // so for a while after start we make sure ours is the last one.
 const WATCH_EVERY_MS = 500;
@@ -56,7 +59,7 @@ export const PbBrand = {
     } catch (e) {
       // not registered yet
     }
-    reg.registerSources([new L10nFileSource(SOURCE_NAME, "app", this._locales, this._fluentPrePath)]);
+    reg.registerSources([new L10nFileSource(SOURCE_NAME, METASOURCE, this._locales, this._fluentPrePath)]);
   },
 
   _watch() {
@@ -66,6 +69,12 @@ export const PbBrand = {
         if (names.length && names[names.length - 1] !== SOURCE_NAME) {
           this._registerFluent();
           this.moves = (this.moves || 0) + 1;
+          let after = L10nRegistry.getInstance().getSourceNames();
+          if (after[after.length - 1] !== SOURCE_NAME) {
+            // Moving does not change the order: stop instead of looping.
+            this.stuck = after.join(",");
+            return;
+          }
         }
       } catch (e) {
         this.lastError = String(e);
