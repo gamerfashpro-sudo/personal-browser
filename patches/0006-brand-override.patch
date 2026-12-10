@@ -1,0 +1,27 @@
+diff --git a/browser/components/BrowserGlue.sys.mjs b/browser/components/BrowserGlue.sys.mjs
+index 022b927d..8d92ba8b 100644
+--- a/browser/components/BrowserGlue.sys.mjs
++++ b/browser/components/BrowserGlue.sys.mjs
+@@ -385,6 +385,10 @@ BrowserGlue.prototype = {
+   // runs on startup, before the first command line handler is invoked
+   // (i.e. before the first window is opened)
+   _beforeUIStartup: function BG__beforeUIStartup() {
++    // personal-browser: product name over the language pack, before the first window loads.
++    ChromeUtils.importESModule(
++      "resource:///modules/PbBrand.sys.mjs"
++    ).PbBrand.apply();
+     lazy.SessionStartup.init();
+ 
+     // check if we're in safe mode
+diff --git a/browser/modules/moz.build b/browser/modules/moz.build
+index afb2b578..4cd790e9 100644
+--- a/browser/modules/moz.build
++++ b/browser/modules/moz.build
+@@ -130,6 +130,7 @@ EXTRA_JS_MODULES += [
+     "LinksCache.sys.mjs",
+     "PageActions.sys.mjs",
+     "PartnerLinkAttribution.sys.mjs",
++    "PbBrand.sys.mjs",
+     "PbUpdater.sys.mjs",
+     "PermissionPromptTargeting.sys.mjs",
+     "PermissionUI.sys.mjs",

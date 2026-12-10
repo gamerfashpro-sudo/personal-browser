@@ -251,6 +251,27 @@ const done = arguments[arguments.length - 1];
     if (-not $upd.bar) { throw 'update notification bar did not appear' }
     if ($upd.live.status -eq 'error') { Publish-Note warning 'Update check' "live request to GitHub failed: $($upd.live.error)" }
 
+    # Product name over the language pack: what actually won, in the properties file, in Fluent, and in the window title.
+    $br = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const { PbBrand } = ChromeUtils.importESModule("resource:///modules/PbBrand.sys.mjs");
+  const reg = L10nRegistry.getInstance();
+  let names = null;
+  try { names = reg.getSourceNames(); } catch (e) { names = "n/a: " + e; }
+  let tm = null;
+  try {
+    const b = reg.generateBundlesSync(["ru"], ["branding/brand.ftl"]).next().value;
+    const m = b.getMessage("trademarkInfo");
+    tm = m ? JSON.stringify(b.formatPattern(m.value, {}, [])) : "(no message)";
+  } catch (e) { tm = "error: " + e; }
+  const props = Services.strings.createBundle("chrome://branding/locale/brand.properties").GetStringFromName("brandFullName");
+  return { applied: PbBrand.applied, error: PbBrand.lastError, names, tm, props, title: document.title, titleDefault: document.documentElement.getAttribute("data-title-default") };
+})().then(done, e => done({ error: String(e) }));
+'@
+    $results += "brand override: applied=$($br.applied -join ',') error=$($br.error) props='$($br.props)' trademarkInfo=$($br.tm) title='$($br.title)' titleDefault='$($br.titleDefault)' sources=$($br.names -join ',')"
+    if ($br.error) { throw "brand override failed: $($br.error)" }
+
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
 (async () => {

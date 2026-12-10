@@ -47,6 +47,12 @@ $ext = Join-Path $appDir 'distribution\extensions'
 New-Item -ItemType Directory -Force $ext | Out-Null
 Copy-Item $xpi (Join-Path $ext "$langId.xpi")
 Copy-Item (Join-Path $repo 'distribution\policies.json') (Join-Path $appDir 'distribution\policies.json')
+# Our product name over the Russian language pack (read at startup by PbBrand.sys.mjs).
+$brandSrc = Join-Path $Src 'browser\branding\pb\locales\en-US'
+$brandDir = Join-Path $appDir 'distribution\pb-brand\ru'
+New-Item -ItemType Directory -Force (Join-Path $brandDir 'branding') | Out-Null
+Copy-Item (Join-Path $brandSrc 'brand.properties') $brandDir
+Copy-Item (Join-Path $brandSrc 'brand.ftl') (Join-Path $brandDir 'branding\brand.ftl')
 Copy-Item (Join-Path $repo 'branding\pb.ico') $appDir
 Publish-Note notice 'Language pack' "$langId, sha512 verified"
 
