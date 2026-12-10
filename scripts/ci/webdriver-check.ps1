@@ -278,6 +278,7 @@ const done = arguments[arguments.length - 1];
 '@
     $results += "brand override: moves=$($br.moves) stuck=$($br.stuck) applied=$($br.applied -join ',') error=$($br.error) props='$($br.props)' trademarkInfo=$($br.tm) title='$($br.title)' titleAfterNotify='$($br.titleAfterNotify)' ftlTitle='$($br.ftlTitle)' titleDefault='$($br.titleDefault)' sources=$($br.names -join ',')"
     if ($br.error) { throw "brand override failed: $($br.error)" }
+    if ($br.title -like '*Mozilla Firefox*') { Publish-Note warning 'Known issue: title' "window title still says Mozilla Firefox: '$($br.title)'" }
 
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];

@@ -53,6 +53,29 @@ $brandDir = Join-Path $appDir 'distribution\pb-brand\ru'
 New-Item -ItemType Directory -Force (Join-Path $brandDir 'branding') | Out-Null
 Copy-Item (Join-Path $brandSrc 'brand.properties') $brandDir
 Copy-Item (Join-Path $brandSrc 'brand.ftl') (Join-Path $brandDir 'branding\brand.ftl')
+
+# The Fluent files of the verified language pack become our own source with our brand.ftl (see docs/09-nazvanie.md).
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$l10nTmp = Join-Path $Work 'langpack-unpacked'
+if (Test-Path $l10nTmp) { Remove-Item $l10nTmp -Recurse -Force }
+[IO.Compression.ZipFile]::ExtractToDirectory($xpi, $l10nTmp)
+$l10nOut = Join-Path $appDir 'distribution\pb-l10n'
+$sourceCount = 0
+$brandPlaced = $false
+foreach ($srcEntry in $manifest.sources.PSObject.Properties) {
+    $from = Join-Path $l10nTmp (($srcEntry.Value.base_path -replace '/', '\') + 'localization\ru')
+    if (-not (Test-Path $from)) { continue }
+    $to = Join-Path $l10nOut "$($srcEntry.Name)\ru"
+    New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+    Copy-Item $from $to -Recurse
+    $brandTarget = Join-Path $to 'branding\brand.ftl'
+    if (Test-Path $brandTarget) { Copy-Item (Join-Path $brandSrc 'brand.ftl') $brandTarget -Force; $brandPlaced = $true }
+    $sourceCount++
+}
+if ($sourceCount -eq 0) { throw 'language pack has no Fluent sources' }
+if (-not $brandPlaced) { throw 'language pack has no branding/brand.ftl, our product name cannot be applied' }
+Remove-Item $l10nTmp -Recurse -Force
+Publish-Note notice 'Product name' "Fluent sources from the language pack: $sourceCount, brand.ftl replaced"
 Copy-Item (Join-Path $repo 'branding\pb.ico') $appDir
 Publish-Note notice 'Language pack' "$langId, sha512 verified"
 
