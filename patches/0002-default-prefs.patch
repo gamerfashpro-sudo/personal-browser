@@ -1,8 +1,8 @@
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index d55a5b05..30ac81ba 100644
+index d55a5b05..8da14740 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -3630,3 +3630,7 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -3630,3 +3630,12 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -10,3 +10,8 @@ index d55a5b05..30ac81ba 100644
 +// personal-browser: dark theme and Russian interface by default (the user can change both).
 +pref("extensions.activeThemeID", "firefox-compact-dark@mozilla.org");
 +pref("intl.locale.requested", "ru");
++
++// personal-browser: visual style (glass, graphite, paper, blueprint, candy, contrast) and vertical tabs.
++pref("pb.ui.style", "graphite");
++pref("sidebar.revamp", true);
++pref("sidebar.verticalTabs", true);

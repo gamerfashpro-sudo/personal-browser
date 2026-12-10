@@ -102,10 +102,52 @@ d.remove();
 return { doc: document.documentURI, raw: getComputedStyle(document.documentElement).getPropertyValue("--pb-accent").trim(), color };
 '@
     if ($ui.doc -ne 'chrome://browser/content/browser.xhtml') { throw "unexpected chrome document: $($ui.doc)" }
-    if ($ui.raw -notlike '*0e7c73*') { throw "token --pb-accent not loaded, raw value '$($ui.raw)'" }
-    $expected = if ($ExpectScheme -eq 'dark') { 'rgb(61, 178, 166)' } else { 'rgb(14, 124, 115)' }
-    if ($ui.color -ne $expected) { throw "token --pb-accent resolved to '$($ui.color)', expected '$expected' ($ExpectScheme theme)" }
+    if ($ui.raw -notlike '*3db2a6*') { throw "default style graphite not active, --pb-accent raw value '$($ui.raw)'" }
+    if ($ui.color -ne 'rgb(61, 178, 166)') { throw "token --pb-accent resolved to '$($ui.color)', expected 'rgb(61, 178, 166)' (graphite)" }
     $results += "UI token --pb-accent -> $($ui.color)"
+
+    # Visual styles: open a few tabs, switch pb.ui.style live, check the style really applied, snapshot each.
+    Invoke-Chrome @'
+const sp = Services.scriptSecurityManager.getSystemPrincipal();
+for (const t of ["Новости", "Почта", "Документы", "Видео"]) {
+  gBrowser.addTab("data:text/html,<title>" + encodeURIComponent(t) + "</title>", { triggeringPrincipal: sp });
+}
+return gBrowser.tabs.length;
+'@ | Out-Null
+    Start-Sleep -Seconds 2
+    $expectAccent = [ordered]@{
+        glass = 'rgb(95, 208, 196)'; graphite = 'rgb(61, 178, 166)'; paper = 'rgb(39, 70, 144)'
+        blueprint = 'rgb(127, 214, 255)'; candy = 'rgb(109, 79, 224)'; contrast = 'rgb(255, 212, 0)'
+    }
+    foreach ($style in $expectAccent.Keys) {
+        $r = Invoke-ChromeAsync @"
+const done = arguments[arguments.length - 1];
+(async () => {
+  Services.prefs.setStringPref("pb.ui.style", "$style");
+  await new Promise(res => window.requestAnimationFrame(() => window.requestAnimationFrame(res)));
+  await new Promise(res => window.setTimeout(res, 400));
+  const d = document.createElement("div");
+  document.documentElement.appendChild(d);
+  d.style.color = "var(--pb-accent)";
+  const accent = getComputedStyle(d).color;
+  d.remove();
+  const nav = getComputedStyle(document.getElementById("nav-bar"));
+  const tabs = document.getElementById("tabbrowser-tabs");
+  const sel = document.querySelector(".tabbrowser-tab[selected] .tab-background");
+  const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
+  return { accent, navBg: nav.backgroundColor, navColor: nav.color, orient: tabs && tabs.getAttribute("orient"),
+           tabRadius: sel ? getComputedStyle(sel).borderTopLeftRadius : "none", tabShadow: sel ? getComputedStyle(sel).boxShadow : "none",
+           scheme: getComputedStyle(document.documentElement).colorScheme, png: c.toDataURL("image/png") };
+})().then(done, e => done({ error: String(e) }));
+"@
+        if ($r.error) { throw "style '$style' script failed: $($r.error)" }
+        [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\style-$style-ui.png"), [Convert]::FromBase64String($r.png.Substring($r.png.IndexOf(',') + 1)))
+        $results += "style $style : accent=$($r.accent) navBg=$($r.navBg) navText=$($r.navColor) scheme=$($r.scheme) tabs=$($r.orient) tabRadius=$($r.tabRadius) shadow=[$($r.tabShadow)]"
+        if ($r.accent -ne $expectAccent[$style]) { throw "style '$style' did not apply: accent $($r.accent), expected $($expectAccent[$style])" }
+    }
+    Invoke-Chrome 'Services.prefs.setStringPref("pb.ui.style", "graphite"); return true;' | Out-Null
 
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];

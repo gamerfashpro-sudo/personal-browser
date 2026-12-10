@@ -1,0 +1,208 @@
+/* Personal Browser - visual styles. MIT (own file).
+ *
+ * One string pref `pb.ui.style` picks the look. Each style only sets
+ * variables; shared rules below use them. The theme consumer writes many
+ * colours as inline variables on the root, so colours are !important.
+ * Styles: glass, graphite, paper, blueprint, candy, contrast.
+ */
+
+/* ---------- shared structure (uses variables from the active style) ---------- */
+
+#tabbrowser-tabs[orient="vertical"] {
+  --tab-selected-shadow: inset 3px 0 0 var(--pb-accent), var(--pb-tab-glow, 0 0 0 transparent);
+}
+#tabbrowser-tabs[orient="horizontal"] {
+  --tab-selected-shadow: inset 0 -2px 0 var(--pb-accent), var(--pb-tab-glow, 0 0 0 transparent);
+}
+
+.tab-background {
+  transition: background-color var(--pb-duration-fast), box-shadow var(--pb-dur-fast);
+}
+
+#tabbrowser-tabs {
+  font-family: var(--pb-font-ui);
+}
+
+/* ---------- glass: translucent layers, needs widget.windows.mica for real see-through ---------- */
+@media -moz-pref("pb.ui.style", "glass") {
+  :root:root {
+    color-scheme: dark !important;
+    --pb-accent: #5fd0c4;
+    --pb-font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --pb-tab-glow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 18px rgba(95, 208, 196, 0.18);
+    --toolbar-background-color: rgba(22, 26, 29, 0.93) !important;
+    --toolbox-background-color: rgba(22, 26, 29, 0.93) !important;
+    --toolbar-text-color: #eef4f5 !important;
+    --toolbar-field-background-color: rgba(255, 255, 255, 0.09) !important;
+    --toolbar-field-background-color-focus: rgba(255, 255, 255, 0.16) !important;
+    --toolbar-field-text-color: #f4f8f9 !important;
+    --toolbar-field-text-color-focus: #ffffff !important;
+    --toolbar-field-border-color: rgba(255, 255, 255, 0.16) !important;
+    --toolbar-field-border-color-focus: #5fd0c4 !important;
+    --toolbarbutton-icon-fill: #e4ecee !important;
+    --panel-background-color: rgba(30, 35, 38, 0.96) !important;
+    --panel-text-color: #eef4f5 !important;
+    --panel-border-color: rgba(255, 255, 255, 0.14) !important;
+    --lwt-accent-color: rgb(22, 26, 29) !important;
+    --lwt-text-color: #eef4f5 !important;
+    --tab-background-color-selected: rgba(255, 255, 255, 0.15);
+    --tab-background-color-hover: rgba(255, 255, 255, 0.08);
+    --tab-border-radius: 12px;
+    --toolbarbutton-border-radius: 10px;
+    --urlbarview-border-radius: 16px;
+  }
+  @media (-moz-windows-mica) {
+    :root:root {
+      --toolbar-background-color: rgba(22, 26, 29, 0.45) !important;
+      --toolbox-background-color: rgba(22, 26, 29, 0.35) !important;
+      --lwt-accent-color: rgba(22, 26, 29, 0.35) !important;
+    }
+  }
+}
+
+/* ---------- graphite: matte, flat, dense. The everyday default ---------- */
+@media -moz-pref("pb.ui.style", "graphite") {
+  :root:root {
+    color-scheme: dark !important;
+    --pb-accent: #3db2a6;
+    --pb-font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --toolbar-background-color: #1d2022 !important;
+    --toolbox-background-color: #17191b !important;
+    --toolbar-text-color: #e4e8ea !important;
+    --toolbar-field-background-color: #272b2e !important;
+    --toolbar-field-background-color-focus: #2f3438 !important;
+    --toolbar-field-text-color: #e8ecee !important;
+    --toolbar-field-text-color-focus: #ffffff !important;
+    --toolbar-field-border-color: #343a3f !important;
+    --toolbar-field-border-color-focus: #3db2a6 !important;
+    --toolbarbutton-icon-fill: #d5dbde !important;
+    --panel-background-color: #23272a !important;
+    --panel-text-color: #e4e8ea !important;
+    --panel-border-color: #363c41 !important;
+    --lwt-accent-color: #17191b !important;
+    --lwt-text-color: #e4e8ea !important;
+    --tab-background-color-selected: #2b3033;
+    --tab-background-color-hover: #23282b;
+    --tab-border-radius: 6px;
+    --toolbarbutton-border-radius: 6px;
+    --urlbarview-border-radius: 8px;
+  }
+}
+
+/* ---------- paper: light, cool ink-blue, serif tab titles, square corners ---------- */
+@media -moz-pref("pb.ui.style", "paper") {
+  :root:root {
+    color-scheme: light !important;
+    --pb-accent: #274690;
+    --pb-font-ui: "Sitka Text", Constantia, Georgia, serif;
+    --toolbar-background-color: #f4f5f7 !important;
+    --toolbox-background-color: #e4e7ec !important;
+    --toolbar-text-color: #1f2733 !important;
+    --toolbar-field-background-color: #ffffff !important;
+    --toolbar-field-background-color-focus: #ffffff !important;
+    --toolbar-field-text-color: #1f2733 !important;
+    --toolbar-field-text-color-focus: #111823 !important;
+    --toolbar-field-border-color: #b9c0cc !important;
+    --toolbar-field-border-color-focus: #274690 !important;
+    --toolbarbutton-icon-fill: #2b3544 !important;
+    --panel-background-color: #fbfbfc !important;
+    --panel-text-color: #1f2733 !important;
+    --panel-border-color: #c3c9d3 !important;
+    --lwt-accent-color: #e4e7ec !important;
+    --lwt-text-color: #1f2733 !important;
+    --tab-background-color-selected: #ffffff;
+    --tab-background-color-hover: #eceef2;
+    --tab-border-radius: 2px;
+    --toolbarbutton-border-radius: 2px;
+    --urlbarview-border-radius: 3px;
+  }
+}
+
+/* ---------- blueprint: deep blue drawing board, engineering type, no rounding ---------- */
+@media -moz-pref("pb.ui.style", "blueprint") {
+  :root:root {
+    color-scheme: dark !important;
+    --pb-accent: #7fd6ff;
+    --pb-font-ui: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+    --toolbar-background-color: #0f2a45 !important;
+    --toolbox-background-color: #0a2038 !important;
+    --toolbar-text-color: #d3e8ff !important;
+    --toolbar-field-background-color: #143556 !important;
+    --toolbar-field-background-color-focus: #184067 !important;
+    --toolbar-field-text-color: #e0efff !important;
+    --toolbar-field-text-color-focus: #ffffff !important;
+    --toolbar-field-border-color: #3a6a9c !important;
+    --toolbar-field-border-color-focus: #7fd6ff !important;
+    --toolbarbutton-icon-fill: #bcdcff !important;
+    --panel-background-color: #11304f !important;
+    --panel-text-color: #d3e8ff !important;
+    --panel-border-color: #3a6a9c !important;
+    --lwt-accent-color: #0a2038 !important;
+    --lwt-text-color: #d3e8ff !important;
+    --tab-background-color-selected: #18436e;
+    --tab-background-color-hover: #11365a;
+    --tab-border-radius: 0;
+    --toolbarbutton-border-radius: 0;
+    --urlbarview-border-radius: 0;
+  }
+}
+
+/* ---------- candy: soft lavender, pill shapes, playful but light ---------- */
+@media -moz-pref("pb.ui.style", "candy") {
+  :root:root {
+    color-scheme: light !important;
+    --pb-accent: #6d4fe0;
+    --pb-font-ui: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --toolbar-background-color: #f1eefc !important;
+    --toolbox-background-color: #e3ddf8 !important;
+    --toolbar-text-color: #2a2347 !important;
+    --toolbar-field-background-color: #ffffff !important;
+    --toolbar-field-background-color-focus: #ffffff !important;
+    --toolbar-field-text-color: #2a2347 !important;
+    --toolbar-field-text-color-focus: #1c1633 !important;
+    --toolbar-field-border-color: #cfc6f3 !important;
+    --toolbar-field-border-color-focus: #6d4fe0 !important;
+    --toolbarbutton-icon-fill: #3a3160 !important;
+    --panel-background-color: #fbfaff !important;
+    --panel-text-color: #2a2347 !important;
+    --panel-border-color: #d3cbf4 !important;
+    --lwt-accent-color: #e3ddf8 !important;
+    --lwt-text-color: #2a2347 !important;
+    --tab-background-color-selected: #ffffff;
+    --tab-background-color-hover: #ece7fb;
+    --tab-border-radius: 16px;
+    --toolbarbutton-border-radius: 999px;
+    --urlbarview-border-radius: 22px;
+  }
+}
+
+/* ---------- contrast: black, white and yellow, thick lines, for hard conditions ---------- */
+@media -moz-pref("pb.ui.style", "contrast") {
+  :root:root {
+    color-scheme: dark !important;
+    --pb-accent: #ffd400;
+    --pb-font-ui: "Segoe UI", system-ui, sans-serif;
+    --toolbar-background-color: #000000 !important;
+    --toolbox-background-color: #000000 !important;
+    --toolbar-text-color: #ffffff !important;
+    --toolbar-field-background-color: #000000 !important;
+    --toolbar-field-background-color-focus: #000000 !important;
+    --toolbar-field-text-color: #ffffff !important;
+    --toolbar-field-text-color-focus: #ffffff !important;
+    --toolbar-field-border-color: #ffffff !important;
+    --toolbar-field-border-color-focus: #ffd400 !important;
+    --toolbarbutton-icon-fill: #ffffff !important;
+    --panel-background-color: #000000 !important;
+    --panel-text-color: #ffffff !important;
+    --panel-border-color: #ffffff !important;
+    --lwt-accent-color: #000000 !important;
+    --lwt-text-color: #ffffff !important;
+    --tab-background-color-selected: #262626;
+    --tab-background-color-hover: #1a1a1a;
+    --tab-border-radius: 4px;
+    --toolbarbutton-border-radius: 4px;
+    --urlbarview-border-radius: 4px;
+  }
+  #tabbrowser-tabs[orient="vertical"] { --tab-selected-shadow: inset 5px 0 0 var(--pb-accent); }
+  #tabbrowser-tabs[orient="horizontal"] { --tab-selected-shadow: inset 0 -4px 0 var(--pb-accent); }
+}
