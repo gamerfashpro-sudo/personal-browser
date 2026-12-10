@@ -268,11 +268,15 @@ const done = arguments[arguments.length - 1];
   } catch (e) { tm = "error: " + e; }
   const props = Services.strings.createBundle("chrome://branding/locale/brand.properties").GetStringFromName("brandFullName");
   let ftlTitle = null;
-  try { ftlTitle = window.gBrowser.tabLocalization.formatValueSync("tabbrowser-main-window-title"); } catch (e) { ftlTitle = "error: " + e; }
+  try { ftlTitle = new Localization(["browser/browser.ftl", "branding/brand.ftl"], true).formatValueSync("browser-main-window-default-title"); } catch (e) { ftlTitle = "error: " + e; }
+  const spanBefore = document.getElementById("mainWindowTitle")?.textContent;
   const titleBefore = document.title;
+  let spanAfterTranslate = null;
+  try { await document.l10n.translateRoots(); spanAfterTranslate = document.getElementById("mainWindowTitle")?.textContent; } catch (e) { spanAfterTranslate = "error: " + e; }
   Services.obs.notifyObservers(null, "intl:app-locales-changed");
   await new Promise(r => window.setTimeout(r, 1000));
   const titleAfter = document.title;
+  ftlTitle = JSON.stringify({ ftlTitle, spanBefore, spanAfterTranslate });
   return { moves: PbBrand.moves || 0, stuck: PbBrand.stuck || "", applied: PbBrand.applied, error: PbBrand.lastError, names, tm, props, title: titleBefore, titleAfterNotify: titleAfter, ftlTitle, titleDefault: document.documentElement.getAttribute("data-title-default") };
 })().then(done, e => done({ error: String(e) }));
 '@
