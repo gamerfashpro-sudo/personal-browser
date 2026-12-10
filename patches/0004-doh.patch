@@ -1,0 +1,12 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index 114d41df..7dc1fb80 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -3662,3 +3662,7 @@ pref("network.predictor.enabled", false);
+ pref("media.peerconnection.ice.default_address_only", true);
+ pref("browser.vpn_promo.enabled", false);
+ pref("browser.discovery.enabled", false);
++
++// personal-browser: DNS over HTTPS (provider: Mozilla's Cloudflare resolver by default), falls back to system DNS.
++// Encrypted ClientHello is on by default in Firefox and needs this to find the server keys.
++pref("network.trr.mode", 2);

@@ -164,23 +164,33 @@ const done = arguments[arguments.length - 1];
     } catch (e) {}
     return null;
   };
-  const getDef = (n) => { try { return def.getBoolPref(n); } catch (e) { try { return def.getStringPref(n); } catch (e2) { return null; } } };
+  const getDef = (n) => {
+    for (const f of ["getBoolPref", "getIntPref", "getStringPref"]) { try { return def[f](n); } catch (e) {} }
+    return null;
+  };
   const own = ["dom.security.https_only_mode", "privacy.globalprivacycontrol.enabled", "network.prefetch-next", "network.dns.disablePrefetch",
-    "network.predictor.enabled", "media.peerconnection.ice.default_address_only", "browser.contentblocking.category",
+    "network.predictor.enabled", "media.peerconnection.ice.default_address_only", "browser.contentblocking.category", "network.trr.mode",
     "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled", "privacy.fingerprintingProtection"];
   const effective = ["browser.contentblocking.category", "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled",
     "privacy.fingerprintingProtection", "network.cookie.cookieBehavior", "privacy.trackingprotection.socialtracking.enabled",
     "privacy.trackingprotection.fingerprinting.enabled", "privacy.trackingprotection.cryptomining.enabled", "privacy.bounceTrackingProtection.mode",
     "network.http.referer.XOriginTrimmingPolicy", "dom.security.https_only_mode", "browser.ml.chat.enabled", "xpinstall.signatures.required"];
-  let ubo = null;
-  for (let i = 0; i < 45 && !ubo; i++) {
-    ubo = await AddonManager.getAddonByID("uBlock0@raymondhill.net");
-    if (!ubo) await new Promise(r => window.setTimeout(r, 2000));
+  const wanted = { ubo: "uBlock0@raymondhill.net", darkreader: "addon@darkreader.org", bitwarden: "{446900e4-71c2-419f-a6a7-df9c091e268b}", gesturefy: "{506e023c-7f2b-40a3-8066-bc5deb40aebe}" };
+  const addons = {};
+  for (let i = 0; i < 45 && Object.keys(addons).length < 4; i++) {
+    for (const [k, id] of Object.entries(wanted)) {
+      if (addons[k]) continue;
+      const a = await AddonManager.getAddonByID(id);
+      if (a) addons[k] = { version: a.version, active: a.isActive, signed: a.signedState };
+    }
+    if (Object.keys(addons).length < 4) await new Promise(r => window.setTimeout(r, 2000));
   }
+  let trr = null;
+  try { trr = Services.dns.currentTrrMode; } catch (e) {}
   return {
     own: Object.fromEntries(own.map(n => [n, getDef(n)])),
     effective: Object.fromEntries(effective.map(n => [n, get(n)])),
-    ubo: ubo ? { version: ubo.version, active: ubo.isActive, signed: ubo.signedState } : null,
+    addons, trr,
     policies: Object.keys(Services.policies.getActivePolicies() || {}),
   };
 })().then(done, e => done({ error: String(e) }));
@@ -191,7 +201,7 @@ const done = arguments[arguments.length - 1];
     $results += "policies now: $($sec.policies -join ',')"
     $wantOwn = @{ 'dom.security.https_only_mode' = $true; 'privacy.globalprivacycontrol.enabled' = $true; 'network.prefetch-next' = $false
                   'network.dns.disablePrefetch' = $true; 'network.predictor.enabled' = $false; 'media.peerconnection.ice.default_address_only' = $true
-                  'browser.contentblocking.category' = 'strict'
+                  'browser.contentblocking.category' = 'strict'; 'network.trr.mode' = 2
                   'privacy.trackingprotection.enabled' = $true; 'privacy.query_stripping.enabled' = $true; 'privacy.fingerprintingProtection' = $true }
     foreach ($k in $wantOwn.Keys) {
         if ("$($sec.own.$k)" -ne "$($wantOwn[$k])") { throw "default pref $k is '$($sec.own.$k)', expected '$($wantOwn[$k])'" }
@@ -203,8 +213,13 @@ const done = arguments[arguments.length - 1];
     $missing = @()
     foreach ($k in $wantEff.Keys) { if ("$($sec.effective.$k)" -ne "$($wantEff[$k])") { $missing += "$k=$($sec.effective.$k) (want $($wantEff[$k]))" } }
     if ($missing) { throw "strict protection / policies not in effect: $($missing -join '; ')" }
-    if ($sec.ubo) { $results += "uBlock Origin installed: version $($sec.ubo.version) active=$($sec.ubo.active) signedState=$($sec.ubo.signed)" }
-    else { Publish-Note warning 'Ad blocker' 'uBlock Origin did not install within 90 seconds (needs access to addons.mozilla.org on first start)' }
+    $results += "dns: currentTrrMode=$($sec.trr) (2 = DNS over HTTPS first, native DNS as fallback)"
+    foreach ($k in 'ubo', 'darkreader', 'bitwarden', 'gesturefy') {
+        $x = $sec.addons.$k
+        if ($x) { $results += "extension ${k}: version $($x.version) active=$($x.active) signedState=$($x.signed)" }
+        else { Publish-Note warning 'Extensions' "$k did not install within 90 seconds (needs access to addons.mozilla.org on first start)" }
+    }
+    if (-not $sec.addons.ubo) { throw 'uBlock Origin (ad blocker) was not installed' }
 
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
