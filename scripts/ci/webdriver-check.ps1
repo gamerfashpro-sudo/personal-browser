@@ -196,7 +196,9 @@ const done = arguments[arguments.length - 1];
     foreach ($k in $wantOwn.Keys) {
         if ("$($sec.own.$k)" -ne "$($wantOwn[$k])") { throw "default pref $k is '$($sec.own.$k)', expected '$($wantOwn[$k])'" }
     }
-    $wantEff = @{ 'privacy.trackingprotection.enabled' = $true; 'privacy.query_stripping.enabled' = $true; 'privacy.fingerprintingProtection' = $true
+    # privacy.trackingprotection.enabled is forced to false by the automation driver (remote/shared/RecommendedPreferences),
+    # so it is checked on the default branch above, not here.
+    $wantEff = @{ 'privacy.query_stripping.enabled' = $true; 'privacy.fingerprintingProtection' = $true
                   'network.cookie.cookieBehavior' = 5; 'browser.ml.chat.enabled' = $false }
     $missing = @()
     foreach ($k in $wantEff.Keys) { if ("$($sec.effective.$k)" -ne "$($wantEff[$k])") { $missing += "$k=$($sec.effective.$k) (want $($wantEff[$k]))" } }
