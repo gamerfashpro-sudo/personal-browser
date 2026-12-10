@@ -47,6 +47,9 @@
     --lwt-text-color: #eef4f5 !important;
     --tab-background-color-selected: rgba(255, 255, 255, 0.15);
     --tab-background-color-hover: rgba(255, 255, 255, 0.08);
+    --tab-selected-textcolor: #f4f8f9;
+    --tab-selected-color-scheme: dark;
+    --tabpanel-background-color: #16191c;
     --tab-border-radius: 12px;
     --toolbarbutton-border-radius: 10px;
     --urlbarview-border-radius: 16px;
@@ -83,6 +86,9 @@
     --lwt-text-color: #e4e8ea !important;
     --tab-background-color-selected: #2b3033;
     --tab-background-color-hover: #23282b;
+    --tab-selected-textcolor: #f1f5f6;
+    --tab-selected-color-scheme: dark;
+    --tabpanel-background-color: #1d2022;
     --tab-border-radius: 6px;
     --toolbarbutton-border-radius: 6px;
     --urlbarview-border-radius: 8px;
@@ -112,6 +118,9 @@
     --lwt-text-color: #1f2733 !important;
     --tab-background-color-selected: #ffffff;
     --tab-background-color-hover: #eceef2;
+    --tab-selected-textcolor: #111823;
+    --tab-selected-color-scheme: light;
+    --tabpanel-background-color: #f4f5f7;
     --tab-border-radius: 2px;
     --toolbarbutton-border-radius: 2px;
     --urlbarview-border-radius: 3px;
@@ -141,6 +150,9 @@
     --lwt-text-color: #d3e8ff !important;
     --tab-background-color-selected: #18436e;
     --tab-background-color-hover: #11365a;
+    --tab-selected-textcolor: #e8f3ff;
+    --tab-selected-color-scheme: dark;
+    --tabpanel-background-color: #0f2a45;
     --tab-border-radius: 0;
     --toolbarbutton-border-radius: 0;
     --urlbarview-border-radius: 0;
@@ -170,6 +182,9 @@
     --lwt-text-color: #2a2347 !important;
     --tab-background-color-selected: #ffffff;
     --tab-background-color-hover: #ece7fb;
+    --tab-selected-textcolor: #1c1633;
+    --tab-selected-color-scheme: light;
+    --tabpanel-background-color: #f1eefc;
     --tab-border-radius: 16px;
     --toolbarbutton-border-radius: 999px;
     --urlbarview-border-radius: 22px;
@@ -199,6 +214,9 @@
     --lwt-text-color: #ffffff !important;
     --tab-background-color-selected: #262626;
     --tab-background-color-hover: #1a1a1a;
+    --tab-selected-textcolor: #ffffff;
+    --tab-selected-color-scheme: dark;
+    --tabpanel-background-color: #000000;
     --tab-border-radius: 4px;
     --toolbarbutton-border-radius: 4px;
     --urlbarview-border-radius: 4px;

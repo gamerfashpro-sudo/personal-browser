@@ -1,8 +1,8 @@
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index d55a5b05..8da14740 100644
+index d55a5b05..4251cc05 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -3630,3 +3630,12 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -3630,3 +3630,14 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -15,3 +15,5 @@ index d55a5b05..8da14740 100644
 +pref("pb.ui.style", "graphite");
 +pref("sidebar.revamp", true);
 +pref("sidebar.verticalTabs", true);
++// personal-browser: the drag-to-pin promo card shows the Firefox mascot, so it is switched off.
++pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);

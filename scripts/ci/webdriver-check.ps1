@@ -110,7 +110,7 @@ return { doc: document.documentURI, raw: getComputedStyle(document.documentEleme
     Invoke-Chrome @'
 const sp = Services.scriptSecurityManager.getSystemPrincipal();
 for (const t of ["Новости", "Почта", "Документы", "Видео"]) {
-  gBrowser.addTab("data:text/html,<title>" + encodeURIComponent(t) + "</title>", { triggeringPrincipal: sp });
+  gBrowser.addTab("data:text/html;charset=utf-8,<meta charset=utf-8><title>" + encodeURIComponent(t) + "</title>", { triggeringPrincipal: sp });
 }
 return gBrowser.tabs.length;
 '@ | Out-Null
