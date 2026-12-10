@@ -1,0 +1,32 @@
+diff --git a/browser/components/BrowserGlue.sys.mjs b/browser/components/BrowserGlue.sys.mjs
+index 97dee13c..022b927d 100644
+--- a/browser/components/BrowserGlue.sys.mjs
++++ b/browser/components/BrowserGlue.sys.mjs
+@@ -1052,6 +1052,15 @@ BrowserGlue.prototype = {
+     // the component that needs to run code, or in BrowserComponents.manifest
+     // in this folder. The callModulesFromCategory call below will call them.
+     const earlyTasks = [
++      // personal-browser: checks GitHub for a newer release once a day (see docs/08-obnovleniya.md).
++      {
++        name: "PbUpdater.init",
++        task: () => {
++          ChromeUtils.importESModule(
++            "resource:///modules/PbUpdater.sys.mjs"
++          ).PbUpdater.init();
++        },
++      },
+       // It's important that SafeBrowsing is initialized reasonably
+       // early, so we use a maximum timeout for it.
+       {
+diff --git a/browser/modules/moz.build b/browser/modules/moz.build
+index 5660bf5f..b1623d19 100644
+--- a/browser/modules/moz.build
++++ b/browser/modules/moz.build
+@@ -118,6 +118,7 @@ EXTRA_JS_MODULES += [
+     "BrowserUsageTelemetry.sys.mjs",
+     "BrowserWindowTracker.sys.mjs",
+     "ContentCrashHandlers.sys.mjs",
++    "PbUpdater.sys.mjs",
+     "Dedupe.sys.mjs",
+     "Discovery.sys.mjs",
+     "EveryWindow.sys.mjs",

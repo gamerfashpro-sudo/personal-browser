@@ -221,6 +221,36 @@ const done = arguments[arguments.length - 1];
     }
     if (-not $sec.addons.ubo) { throw 'uBlock Origin (ad blocker) was not installed' }
 
+    # Update checker: version stamped by the build, release comparison on fake data, the notification bar, then one live call.
+    $upd = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const { PbUpdater } = ChromeUtils.importESModule("resource:///modules/PbUpdater.sys.mjs");
+  const version = PbUpdater.version();
+  const fake = [{ tag_name: "v0.0.1" }, { tag_name: "v999.0.0-alpha.1" }, { tag_name: "v1000.0.0", draft: true }];
+  const newer = await PbUpdater.check({ force: true, notify: false, releases: fake });
+  const same = await PbUpdater.check({ force: true, notify: false, releases: [{ tag_name: "v0.0.1" }] });
+  PbUpdater.notify(window, { tag: "v999.0.0-alpha.1", current: version, url: PbUpdater.releaseUrl("v999.0.0-alpha.1") });
+  await new Promise(r => window.setTimeout(r, 700));
+  const bar = !!window.gNotificationBox.getNotificationWithValue("pb-update");
+  const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
+  const png = c.toDataURL("image/png");
+  window.gNotificationBox.removeAllNotifications(true);
+  const live = await PbUpdater.check({ force: true, notify: false });
+  return { version, newer, same, bar, live, png };
+})().then(done, e => done({ error: String(e) }));
+'@
+    if ($upd.error) { throw "update checker script failed: $($upd.error)" }
+    [IO.File]::WriteAllBytes((Join-Path (Get-Location) 'out\update-bar.png'), [Convert]::FromBase64String($upd.png.Substring($upd.png.IndexOf(',') + 1)))
+    $results += "updater: version=$($upd.version) fakeNewer=$($upd.newer.status)/$($upd.newer.latest) fakeSame=$($upd.same.status) bar=$($upd.bar) live=$($upd.live.status) latest=$($upd.live.latest) $($upd.live.error)"
+    if ($upd.version -notmatch '^0\.\d+\.\d+-alpha\.\d+$') { throw "update checker has no build version stamped: '$($upd.version)'" }
+    if ($upd.newer.status -ne 'available' -or $upd.newer.latest -ne 'v999.0.0-alpha.1') { throw "update checker did not pick the newest release: $($upd.newer.status) $($upd.newer.latest)" }
+    if ($upd.same.status -ne 'current') { throw "update checker reported '$($upd.same.status)' for an older release list" }
+    if (-not $upd.bar) { throw 'update notification bar did not appear' }
+    if ($upd.live.status -eq 'error') { Publish-Note warning 'Update check' "live request to GitHub failed: $($upd.live.error)" }
+
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
 (async () => {

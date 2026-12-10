@@ -8,6 +8,14 @@ $root = Split-Path $PSScriptRoot -Parent
 $overlay = Join-Path $root 'overlay'
 if (Test-Path $overlay) { Copy-Item (Join-Path $overlay '*') $Source -Recurse -Force }
 
+# Put the real build label into the update checker (the overlay file carries a placeholder).
+$updater = Join-Path $Source 'browser/modules/PbUpdater.sys.mjs'
+if ($env:LABEL -and (Test-Path $updater)) {
+    $text = [IO.File]::ReadAllText($updater).Replace('__PB_VERSION__', $env:LABEL)
+    [IO.File]::WriteAllText($updater, $text, (New-Object Text.UTF8Encoding $false))
+    Write-Host "PbUpdater version: $env:LABEL"
+}
+
 foreach ($patch in Get-ChildItem (Join-Path $root 'patches') -Filter '*.patch' | Sort-Object Name) {
     git -C $Source apply --check $patch.FullName
     if ($LASTEXITCODE -ne 0) { throw "patch does not apply: $($patch.Name)" }
