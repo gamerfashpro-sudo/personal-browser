@@ -166,7 +166,8 @@ const done = arguments[arguments.length - 1];
   };
   const getDef = (n) => { try { return def.getBoolPref(n); } catch (e) { try { return def.getStringPref(n); } catch (e2) { return null; } } };
   const own = ["dom.security.https_only_mode", "privacy.globalprivacycontrol.enabled", "network.prefetch-next", "network.dns.disablePrefetch",
-    "network.predictor.enabled", "media.peerconnection.ice.default_address_only", "browser.contentblocking.category"];
+    "network.predictor.enabled", "media.peerconnection.ice.default_address_only", "browser.contentblocking.category",
+    "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled", "privacy.fingerprintingProtection"];
   const effective = ["browser.contentblocking.category", "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled",
     "privacy.fingerprintingProtection", "network.cookie.cookieBehavior", "privacy.trackingprotection.socialtracking.enabled",
     "privacy.trackingprotection.fingerprinting.enabled", "privacy.trackingprotection.cryptomining.enabled", "privacy.bounceTrackingProtection.mode",
@@ -190,7 +191,8 @@ const done = arguments[arguments.length - 1];
     $results += "policies now: $($sec.policies -join ',')"
     $wantOwn = @{ 'dom.security.https_only_mode' = $true; 'privacy.globalprivacycontrol.enabled' = $true; 'network.prefetch-next' = $false
                   'network.dns.disablePrefetch' = $true; 'network.predictor.enabled' = $false; 'media.peerconnection.ice.default_address_only' = $true
-                  'browser.contentblocking.category' = 'strict' }
+                  'browser.contentblocking.category' = 'strict'
+                  'privacy.trackingprotection.enabled' = $true; 'privacy.query_stripping.enabled' = $true; 'privacy.fingerprintingProtection' = $true }
     foreach ($k in $wantOwn.Keys) {
         if ("$($sec.own.$k)" -ne "$($wantOwn[$k])") { throw "default pref $k is '$($sec.own.$k)', expected '$($wantOwn[$k])'" }
     }
