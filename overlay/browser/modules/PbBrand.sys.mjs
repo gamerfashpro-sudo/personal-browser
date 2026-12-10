@@ -7,6 +7,14 @@
  *   <locale>/branding/brand.ftl      -> Fluent resource branding/brand.ftl
  */
 
+import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
+
+const SOURCE_NAME = "pb-brand";
+// The language pack registers its Fluent sources some time after startup and the source registered last wins,
+// so for a while after start we make sure ours is the last one.
+const WATCH_EVERY_MS = 500;
+const WATCH_FOR_MS = 120 * 1000;
+
 export const PbBrand = {
   applied: [],
   lastError: null,
@@ -29,12 +37,42 @@ export const PbBrand = {
       let startup = Cc["@mozilla.org/addons/addon-manager-startup;1"].getService(Ci.amIAddonManagerStartup);
       this._chrome = startup.registerChrome(Services.io.newFileURI(base), entries);
 
-      let source = new L10nFileSource("pb-brand", "app", locales, `${baseUri}{locale}/`);
-      L10nRegistry.getInstance().registerSources([source]);
+      this._locales = locales;
+      this._fluentPrePath = `${baseUri}{locale}/`;
+      this._registerFluent();
       this.applied = locales;
+      this._watchStarted = Date.now();
+      this._watch();
     } catch (e) {
       this.lastError = String(e);
       console.error("PbBrand:", e);
     }
+  },
+
+  _registerFluent() {
+    let reg = L10nRegistry.getInstance();
+    try {
+      reg.removeSources([SOURCE_NAME]);
+    } catch (e) {
+      // not registered yet
+    }
+    reg.registerSources([new L10nFileSource(SOURCE_NAME, "app", this._locales, this._fluentPrePath)]);
+  },
+
+  _watch() {
+    setTimeout(() => {
+      try {
+        let names = L10nRegistry.getInstance().getSourceNames();
+        if (names.length && names[names.length - 1] !== SOURCE_NAME) {
+          this._registerFluent();
+          this.moves = (this.moves || 0) + 1;
+        }
+      } catch (e) {
+        this.lastError = String(e);
+      }
+      if (Date.now() - this._watchStarted < WATCH_FOR_MS) {
+        this._watch();
+      }
+    }, WATCH_EVERY_MS);
   },
 };
