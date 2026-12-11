@@ -8,26 +8,39 @@ param(
     [Parameter(Mandatory)][string]$Work,
     [string]$Out = 'out',
     [int]$Port = 8080,
-    [int]$SettleSeconds = 45
+    [int]$SettleSeconds = 30
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/common.ps1"
 New-Item -ItemType Directory -Force $Out, $Work | Out-Null
 $hits = Join-Path $Work 'hits.log'
 
-# --- our build without extensions: same files, policy without ExtensionSettings
-$noExt = Join-Path $Work 'ours-noext'
-Copy-Item $OursApp $noExt -Recurse
-$polPath = Join-Path $noExt 'distribution\policies.json'
-$pol = Get-Content $polPath -Raw | ConvertFrom-Json -Depth 30
-if (-not $pol.policies.PSObject.Properties['ExtensionSettings']) { Publish-Note error 'Memory' 'policies.json has no ExtensionSettings'; exit 1 }
-$pol.policies.PSObject.Properties.Remove('ExtensionSettings')
-[IO.File]::WriteAllText($polPath, ($pol | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
+# --- variants of our build: policies.json with fewer extensions (everything else identical)
+function New-Variant([string]$name, [string[]]$keepIds) {
+    $dir = Join-Path $Work $name
+    Copy-Item $OursApp $dir -Recurse
+    $path = Join-Path $dir 'distribution\policies.json'
+    $pol = Get-Content $path -Raw | ConvertFrom-Json -Depth 30
+    if (-not $pol.policies.PSObject.Properties['ExtensionSettings']) { Publish-Note error 'Memory' 'policies.json has no ExtensionSettings'; exit 1 }
+    $es = $pol.policies.ExtensionSettings
+    foreach ($prop in @($es.PSObject.Properties.Name)) { if ($prop -ne '*' -and $keepIds -notcontains $prop) { $es.PSObject.Properties.Remove($prop) } }
+    if (@($es.PSObject.Properties.Name | Where-Object { $_ -ne '*' }).Count -ne $keepIds.Count) { Publish-Note error 'Memory' "variant $name has not exactly the expected extensions"; exit 1 }
+    if (-not $keepIds.Count) { $pol.policies.PSObject.Properties.Remove('ExtensionSettings') }
+    [IO.File]::WriteAllText($path, ($pol | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
+    return (Resolve-Path (Join-Path $dir 'firefox.exe')).Path
+}
+$ubo = 'uBlock0@raymondhill.net'; $dark = 'addon@darkreader.org'
+$bw = '{446900e4-71c2-419f-a6a7-df9c091e268b}'; $gf = '{506e023c-7f2b-40a3-8066-bc5deb40aebe}'
 
+# expect = number of .xpi files in the profile once everything is installed (extensions + the Russian language pack)
 $cases = @(
-    @{ label = 'stock';     exe = (Resolve-Path $StockExe).Path;                       ext = $false },
-    @{ label = 'ours';      exe = (Resolve-Path (Join-Path $OursApp 'firefox.exe')).Path; ext = $true },
-    @{ label = 'ours-noext'; exe = (Resolve-Path (Join-Path $noExt 'firefox.exe')).Path;  ext = $false }
+    @{ label = 'stock';            exe = (Resolve-Path $StockExe).Path;                              expect = 0 },
+    @{ label = 'ours-noext';       exe = (New-Variant 'v-noext' @());                                 expect = 0 },
+    @{ label = 'ours-ublock';      exe = (New-Variant 'v-ublock' @($ubo));                            expect = 2 },
+    @{ label = 'ours-darkreader';  exe = (New-Variant 'v-dark' @($dark));                             expect = 2 },
+    @{ label = 'ours-bitwarden';   exe = (New-Variant 'v-bw' @($bw));                                 expect = 2 },
+    @{ label = 'ours-gesturefy';   exe = (New-Variant 'v-gf' @($gf));                                 expect = 2 },
+    @{ label = 'ours';             exe = (Resolve-Path (Join-Path $OursApp 'firefox.exe')).Path;      expect = 5 }
 )
 
 function Stop-Browsers { Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3 }
@@ -98,25 +111,25 @@ try {
             # warm-up: first start (extensions install, welcome tabs), then close
             $null = Start-Process $case.exe -ArgumentList @('-no-remote', '-profile', $prof, 'about:blank') -PassThru
             $extCount = 0
-            if ($case.ext) {
+            if ($case.expect -gt 0) {
                 $deadline = (Get-Date).AddSeconds(240)
-                do { Start-Sleep -Seconds 5; $extCount = @(Get-ChildItem (Join-Path $prof 'extensions') -Filter *.xpi -ErrorAction SilentlyContinue).Count } while ($extCount -lt 4 -and (Get-Date) -lt $deadline)
+                do { Start-Sleep -Seconds 5; $extCount = @(Get-ChildItem (Join-Path $prof 'extensions') -Filter *.xpi -ErrorAction SilentlyContinue).Count } while ($extCount -lt $case.expect -and (Get-Date) -lt $deadline)
             }
             Start-Sleep -Seconds 20
             Stop-Browsers
-            foreach ($tabs in $(if ($rep -eq 1) { 1, 8 } else { 8 })) {
+            foreach ($tabs in 1, 8) {
                 Remove-Item $hits -ErrorAction SilentlyContinue
                 New-Item $hits -ItemType File | Out-Null
                 $urls = 1..$tabs | ForEach-Object { "http://pb$_.test:$Port/" }
                 $null = Start-Process $case.exe -ArgumentList (@('-no-remote', '-profile', $prof) + $urls)
                 $deadline = (Get-Date).AddSeconds(120)
-                do { Start-Sleep -Seconds 2; $loaded = @(Get-Content $hits | Sort-Object -Unique).Count } while ($loaded -lt $tabs -and (Get-Date) -lt $deadline)
+                do { Start-Sleep -Seconds 2; $seen = @(Get-Content $hits | Sort-Object -Unique); $loaded = $seen.Count } while ($loaded -lt $tabs -and (Get-Date) -lt $deadline)
                 Start-Sleep -Seconds $SettleSeconds
                 $s1 = Get-Sample $case.exe
                 Start-Sleep -Seconds $SettleSeconds
                 $s2 = Get-Sample $case.exe
                 $alive = $s2.hasParent
-                $results += [ordered]@{ label = $case.label; rep = $rep; tabs = $tabs; loadedHosts = $loaded; extensionsInstalled = $extCount; alive = $alive; sample1 = $s1; sample2 = $s2 }
+                $results += [ordered]@{ label = $case.label; rep = $rep; tabs = $tabs; loadedHosts = $loaded; missingHosts = @(1..$tabs | ForEach-Object { "pb$_.test" } | Where-Object { $seen -notcontains $_ }); extensionsInstalled = $extCount; alive = $alive; sample1 = $s1; sample2 = $s2 }
                 Publish-Note notice "Run $($case.label) rep$rep tabs$tabs" ("loaded=$loaded alive=$alive ext=$extCount private MB: $($s1.privateMB) -> $($s2.privateMB); processes=$($s2.processes); perfRows=$($s2.perfRows); noCounter=$($s2.noCounter)")
                 Stop-Browsers
             }
@@ -130,7 +143,7 @@ $results | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $Out 'memory.json')
 
 # --- summary: second sample of every run, grouped by case
 $lines = @('label | tabs | runs | private MB (each run) | mean | processes (each run)')
-foreach ($label in 'stock', 'ours', 'ours-noext') {
+foreach ($label in $cases | ForEach-Object { $_.label }) {
     foreach ($tabs in 1, 8) {
         $g = @($results | Where-Object { $_.label -eq $label -and $_.tabs -eq $tabs })
         if (-not $g.Count) { continue }
@@ -140,4 +153,4 @@ foreach ($label in 'stock', 'ours', 'ours-noext') {
 }
 Publish-Note notice 'Memory summary' ($lines -join "`n")
 $bad = @($results | Where-Object { -not $_.alive -or $_.loadedHosts -lt $_.tabs })
-if ($bad.Count) { Publish-Note warning 'Memory runs' ("runs with a crash or unloaded pages: " + (($bad | ForEach-Object { "$($_.label)/rep$($_.rep)/tabs$($_.tabs) loaded=$($_.loadedHosts) alive=$($_.alive)" }) -join '; ')) }
+if ($bad.Count) { Publish-Note warning 'Memory runs' ("runs with a crash or unloaded pages: " + (($bad | ForEach-Object { "$($_.label)/rep$($_.rep)/tabs$($_.tabs) missing=$($_.missingHosts -join ',') alive=$($_.alive)" }) -join '; ')) }
