@@ -93,6 +93,12 @@ export const PbBrand = {
     setTimeout(() => {
       try {
         let names = L10nRegistry.getInstance().getSourceNames();
+        if (!this._refreshed && names.some(n => n.includes("langpack"))) {
+          // Windows that opened before the language pack registered keep strings translated with its brand.
+          // One locale-changed notification makes them translate again with our sources in front.
+          this._refreshed = true;
+          this._refreshWindows();
+        }
         if (names.length && !this._ownSourceNames().includes(names[names.length - 1])) {
           this._registerFluent();
           this.moves = (this.moves || 0) + 1;
@@ -110,5 +116,20 @@ export const PbBrand = {
         this._watch();
       }
     }, WATCH_EVERY_MS);
+  },
+
+  _refreshWindows() {
+    setTimeout(async () => {
+      try {
+        Services.obs.notifyObservers(null, "intl:app-locales-changed");
+        await new Promise(r => setTimeout(r, 1500));
+        for (let win of Services.wm.getEnumerator("navigator:browser")) {
+          win.gBrowser?.updateTitlebar();
+        }
+        this.refreshed = true;
+      } catch (e) {
+        this.lastError = String(e);
+      }
+    }, 1000);
   },
 };

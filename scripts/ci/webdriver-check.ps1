@@ -275,8 +275,9 @@ const done = arguments[arguments.length - 1];
   try { await document.l10n.translateRoots(); spanAfterTranslate = document.getElementById("mainWindowTitle")?.textContent; } catch (e) { spanAfterTranslate = "error: " + e; }
   Services.obs.notifyObservers(null, "intl:app-locales-changed");
   await new Promise(r => window.setTimeout(r, 1000));
+  window.gBrowser.updateTitlebar();
   const titleAfter = document.title;
-  ftlTitle = JSON.stringify({ ftlTitle, spanBefore, spanAfterTranslate });
+  ftlTitle = JSON.stringify({ ftlTitle, spanBefore, spanAfterTranslate, spanNow: document.getElementById("mainWindowTitle")?.textContent, refreshed: !!PbBrand.refreshed });
   return { moves: PbBrand.moves || 0, stuck: PbBrand.stuck || "", applied: PbBrand.applied, error: PbBrand.lastError, names, tm, props, title: titleBefore, titleAfterNotify: titleAfter, ftlTitle, titleDefault: document.documentElement.getAttribute("data-title-default") };
 })().then(done, e => done({ error: String(e) }));
 '@
