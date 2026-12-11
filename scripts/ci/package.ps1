@@ -62,20 +62,24 @@ if (Test-Path $l10nTmp) { Remove-Item $l10nTmp -Recurse -Force }
 $l10nOut = Join-Path $appDir 'distribution\pb-l10n'
 $sourceCount = 0
 $brandPlaced = $false
-foreach ($srcEntry in $manifest.sources.PSObject.Properties) {
-    $from = Join-Path $l10nTmp (($srcEntry.Value.base_path -replace '/', '\') + 'localization\ru')
-    if (-not (Test-Path $from)) { continue }
-    $to = Join-Path $l10nOut "$($srcEntry.Name)\ru"
+$copied = @()
+# Every <base>/localization/ru folder of the pack is a Fluent source: a window needs ALL its resources from one source,
+# so the copy has to contain toolkit files as well, not only browser ones.
+Get-ChildItem $l10nTmp -Recurse -Directory -Filter ru | Where-Object { $_.Parent.Name -eq 'localization' } | ForEach-Object {
+    $baseRel = $_.Parent.Parent.FullName.Substring($l10nTmp.Length).Trim('\', '/')
+    $name = if ($baseRel) { $baseRel -replace '[\\/]', '-' } else { 'root' }
+    $to = Join-Path $l10nOut "$name\ru"
     New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
-    Copy-Item $from $to -Recurse
+    Copy-Item $_.FullName $to -Recurse
     $brandTarget = Join-Path $to 'branding\brand.ftl'
     if (Test-Path $brandTarget) { Copy-Item (Join-Path $brandSrc 'brand.ftl') $brandTarget -Force; $brandPlaced = $true }
     $sourceCount++
+    $copied += "$name ($baseRel)"
 }
 if ($sourceCount -eq 0) { throw 'language pack has no Fluent sources' }
 if (-not $brandPlaced) { throw 'language pack has no branding/brand.ftl, our product name cannot be applied' }
 Remove-Item $l10nTmp -Recurse -Force
-Publish-Note notice 'Product name' "Fluent sources from the language pack: $sourceCount, brand.ftl replaced"
+Publish-Note notice 'Product name' "Fluent sources from the language pack: $sourceCount [$($copied -join '; ')], manifest sources: $(($manifest.sources | ConvertTo-Json -Compress -Depth 4)), brand.ftl replaced"
 Copy-Item (Join-Path $repo 'branding\pb.ico') $appDir
 Publish-Note notice 'Language pack' "$langId, sha512 verified"
 
