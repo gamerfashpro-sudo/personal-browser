@@ -24,7 +24,7 @@ function New-Variant([string]$name, [string[]]$keepIds) {
     if (-not $pol.policies.PSObject.Properties['ExtensionSettings']) { Publish-Note error 'Memory' 'policies.json has no ExtensionSettings'; exit 1 }
     $es = $pol.policies.ExtensionSettings
     foreach ($prop in @($es.PSObject.Properties.Name)) { if ($prop -ne '*' -and $keepIds -notcontains $prop) { $es.PSObject.Properties.Remove($prop) } }
-    if (@($es.PSObject.Properties.Name | Where-Object { $_ -ne '*' }).Count -ne $keepIds.Count) { Publish-Note error 'Memory' "variant $name has not exactly the expected extensions"; exit 1 }
+    if (@($es.PSObject.Properties | Where-Object { $_.Name -ne '*' }).Count -ne $keepIds.Count) { Publish-Note error 'Memory' "variant $name has not exactly the expected extensions"; exit 1 }
     if (-not $keepIds.Count) { $pol.policies.PSObject.Properties.Remove('ExtensionSettings') }
     [IO.File]::WriteAllText($path, ($pol | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
     return (Resolve-Path (Join-Path $dir 'firefox.exe')).Path
