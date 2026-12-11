@@ -1,0 +1,96 @@
+# Compares memory use of the official Firefox and our portable build (from a GitHub release) with identical pages.
+# Runs on pushes that change the measurement itself, or by hand (workflow_dispatch).
+name: Measure memory
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to measure (empty = the newest release)'
+        required: false
+        default: ''
+  push:
+    branches: [stage-3]
+    paths:
+      - '.github/workflows/memory.yml'
+      - 'scripts/ci/measure-memory.ps1'
+      - 'scripts/ci/memory-server.py'
+
+permissions:
+  contents: write   # publish the result to the ci-memory branch
+
+concurrency:
+  group: memory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get our portable build from the release
+        run: |
+          . ./scripts/ci/common.ps1
+          $tag = '${{ inputs.tag }}'
+          if (-not $tag) { $tag = gh release list --limit 1 --json tagName --jq '.[0].tagName' }
+          if (-not $tag) { Publish-Note error 'Release' 'no release found'; exit 1 }
+          $dir = Join-Path $env:RUNNER_TEMP 'ours'
+          gh release download $tag --pattern '*portable.zip' --dir $dir
+          if ($LASTEXITCODE -ne 0) { Publish-Note error 'Release' "download of $tag failed"; exit 1 }
+          Expand-Archive (Get-ChildItem $dir -Filter *.zip | Select-Object -First 1).FullName "$dir\x"
+          $app = "$dir\x\PersonalBrowser\app"
+          if (-not (Test-Path "$app\firefox.exe")) { Publish-Note error 'Release' "no firefox.exe in $tag"; exit 1 }
+          $version = (Select-String -Path "$app\application.ini" -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
+          "OURS_APP=$app" >> $env:GITHUB_ENV
+          "OURS_VERSION=$version" >> $env:GITHUB_ENV
+          Publish-Note notice 'Ours' "$tag, Firefox base $version"
+
+      - name: Get the official Firefox of the same version
+        run: |
+          . ./scripts/ci/common.ps1
+          $v = "$($env:OURS_VERSION)esr"
+          $base = "https://archive.mozilla.org/pub/firefox/releases/$v"
+          $file = "Firefox Setup $v.exe"
+          $setup = Join-Path $env:RUNNER_TEMP 'stock-setup.exe'
+          Invoke-WebRequest "$base/win64/ru/$($file.Replace(' ', '%20'))" -OutFile $setup
+          $sums = (Invoke-WebRequest "$base/SHA512SUMS").Content -split "`n"
+          $line = $sums | Where-Object { $_ -match [regex]::Escape("win64/ru/$file") } | Select-Object -First 1
+          if (-not $line) { Publish-Note error 'Stock' 'no checksum line found'; exit 1 }
+          $want = ($line -split '\s+')[0].ToLower()
+          $got = (Get-FileHash $setup -Algorithm SHA512).Hash.ToLower()
+          if ($want -ne $got) { Publish-Note error 'Stock' "checksum mismatch: $want vs $got"; exit 1 }
+          $dir = Join-Path $env:RUNNER_TEMP 'stock'
+          $p = Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$dir", '/TaskbarShortcut=false', '/DesktopShortcut=false', '/StartMenuShortcut=false', '/MaintenanceService=false' -Wait -PassThru
+          if (-not (Test-Path "$dir\firefox.exe")) { Publish-Note error 'Stock' "install failed, exit code $($p.ExitCode)"; exit 1 }
+          $sv = (Select-String -Path "$dir\application.ini" -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
+          if ($sv -ne $env:OURS_VERSION) { Publish-Note error 'Stock' "version $sv differs from ours $($env:OURS_VERSION)"; exit 1 }
+          "STOCK_EXE=$dir\firefox.exe" >> $env:GITHUB_ENV
+          Publish-Note notice 'Stock' "official Firefox $sv (ru), SHA-512 verified"
+
+      - name: Measure
+        run: ./scripts/ci/measure-memory.ps1 -StockExe $env:STOCK_EXE -OursApp $env:OURS_APP -Work "$env:RUNNER_TEMP\mem" -Out out
+
+      - name: Publish result to the ci-memory branch
+        if: always()
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          if (-not (Test-Path out/memory.json)) { Write-Host 'no result'; exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'results'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item out/memory.json $dir
+          "run=$env:GITHUB_RUN_ID commit=$env:GITHUB_SHA" | Set-Content (Join-Path $dir 'INFO.txt')
+          git -C $dir init -q -b ci-memory
+          git -C $dir config user.name 'ci'
+          git -C $dir config user.email 'ci@users.noreply.github.com'
+          git -C $dir add -A
+          git -C $dir commit -q -m "Memory result of run $env:GITHUB_RUN_ID"
+          git -C $dir push --force "https://x-access-token:$($env:GH_TOKEN)@github.com/$($env:REPO).git" ci-memory

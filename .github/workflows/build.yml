@@ -10,6 +10,9 @@ on:
     paths-ignore:
       - 'docs/**'
       - 'README.md'
+      - '.github/workflows/memory.yml'
+      - 'scripts/ci/measure-memory.ps1'
+      - 'scripts/ci/memory-server.py'
 
 permissions:
   contents: read
@@ -179,7 +182,7 @@ jobs:
           - Стекло с настоящей прозрачностью работает только с `widget.windows.mica = true` на Windows 11, на реальном компьютере не проверено.
           - Расширения из Chrome Web Store поставить нельзя (Firefox их не запускает).
           - Профиль хранится в `%APPDATA%\PersonalBrowser\Profile` (ярлыки запускают браузер с этой папкой), он не пересекается с установленным Firefox.
-          - Защита от фишинга Google (Safe Browsing): $env:SB_STATE.
+          - Защита от фишинга Google (Safe Browsing): $(if ($env:SB_STATE -eq 'with key') { 'включена' } else { 'не включена, нет ключа Google' }).
           - Установщик без цифровой подписи: Windows SmartScreen может предупредить.
           - Исполняемый файл пока называется firefox.exe, а значок окна в панели задач может быть прежним.
           - Расход памяти пока не измерялся и сравнений с Firefox нет.
