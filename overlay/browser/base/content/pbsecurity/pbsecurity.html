@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- Personal Browser - security center (about:pbsecurity). MIT (own file). -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src chrome:; object-src 'none'" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Центр безопасности</title>
+    <link rel="stylesheet" href="chrome://browser/skin/pb/tokens.css" />
+    <link rel="stylesheet" href="chrome://browser/skin/pb/styles.css" />
+    <link rel="stylesheet" href="chrome://browser/content/pbsecurity/pbsecurity.css" />
+    <script src="chrome://browser/content/pbsecurity/pbsecurity-host.js"></script>
+    <script src="chrome://browser/content/pbsecurity/pbsecurity.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Центр безопасности</h1>
+        <p id="verdict" aria-live="polite"></p>
+      </header>
+
+      <section aria-labelledby="levels-title">
+        <h2 id="levels-title">Уровень защиты</h2>
+        <fieldset id="levels">
+          <legend class="visually-hidden">Уровень защиты</legend>
+          <label class="level" data-level="standard">
+            <input type="radio" name="level" value="standard" />
+            <span class="level-name">Обычный</span>
+          </label>
+          <label class="level" data-level="strict">
+            <input type="radio" name="level" value="strict" />
+            <span class="level-name">Строгий</span>
+            <span class="level-note">по умолчанию</span>
+          </label>
+          <label class="level" data-level="maximum">
+            <input type="radio" name="level" value="maximum" />
+            <span class="level-name">Максимальный</span>
+          </label>
+        </fieldset>
+        <p id="level-text"></p>
+        <p id="level-cost" class="muted"></p>
+        <p id="level-hint" class="muted">Часть настроек применяется к новым вкладкам и загрузкам.</p>
+      </section>
+
+      <section aria-labelledby="state-title">
+        <h2 id="state-title">Что сейчас включено</h2>
+        <div id="groups"></div>
+      </section>
+
+      <section aria-labelledby="forget-title" id="forget">
+        <h2 id="forget-title">Забыть всё</h2>
+        <p class="muted">Удаляет выбранное из этого браузера. Сохранённые пароли и открытые вкладки не затрагиваются.</p>
+        <fieldset id="range">
+          <legend class="visually-hidden">За какой период</legend>
+          <label><input type="radio" name="range" value="hour" checked /><span>Последний час</span></label>
+          <label><input type="radio" name="range" value="day" /><span>Сутки</span></label>
+          <label><input type="radio" name="range" value="all" /><span>Всё время</span></label>
+        </fieldset>
+        <fieldset id="items">
+          <legend class="visually-hidden">Что удалить</legend>
+          <label><input type="checkbox" value="cookiesAndStorage" checked /><span>Куки и данные сайтов</span></label>
+          <label><input type="checkbox" value="browsingHistoryAndDownloads" checked /><span>История и список загрузок</span></label>
+          <label><input type="checkbox" value="cache" checked /><span>Кэш</span></label>
+          <label><input type="checkbox" value="formdata" checked /><span>Данные форм и поиска</span></label>
+        </fieldset>
+        <div class="actions">
+          <button id="forget-button" type="button" class="danger">Забыть</button>
+          <button id="forget-cancel" type="button" hidden>Отмена</button>
+        </div>
+        <p id="forget-status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+  </body>
+</html>

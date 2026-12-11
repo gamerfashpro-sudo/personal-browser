@@ -1,0 +1,70 @@
+diff --git a/browser/base/jar.mn b/browser/base/jar.mn
+index 416391b3..dfa93dcc 100644
+--- a/browser/base/jar.mn
++++ b/browser/base/jar.mn
+@@ -31,6 +31,10 @@ browser.jar:
+         content/browser/aboutTabCrashed.js            (content/aboutTabCrashed.js)
+         content/browser/aboutTabCrashed.xhtml         (content/aboutTabCrashed.xhtml)
+         content/browser/blanktab.html                 (content/blanktab.html)
++        content/browser/pbsecurity/pbsecurity.html    (content/pbsecurity/pbsecurity.html)
++        content/browser/pbsecurity/pbsecurity.css     (content/pbsecurity/pbsecurity.css)
++        content/browser/pbsecurity/pbsecurity-host.js (content/pbsecurity/pbsecurity-host.js)
++        content/browser/pbsecurity/pbsecurity.js      (content/pbsecurity/pbsecurity.js)
+         content/browser/browser.js                    (content/browser.js)
+ *       content/browser/browser.xhtml                 (content/browser.xhtml)
+         content/browser/browser-a11yUtils.js          (content/browser-a11yUtils.js)
+diff --git a/browser/components/BrowserGlue.sys.mjs b/browser/components/BrowserGlue.sys.mjs
+index 8d92ba8b..059e05a6 100644
+--- a/browser/components/BrowserGlue.sys.mjs
++++ b/browser/components/BrowserGlue.sys.mjs
+@@ -389,6 +389,10 @@ BrowserGlue.prototype = {
+     ChromeUtils.importESModule(
+       "resource:///modules/PbBrand.sys.mjs"
+     ).PbBrand.apply();
++    // personal-browser: about:pbsecurity (security center), before restored tabs are loaded.
++    ChromeUtils.importESModule(
++      "resource:///modules/PbSecurity.sys.mjs"
++    ).PbSecurity.init();
+     lazy.SessionStartup.init();
+ 
+     // check if we're in safe mode
+@@ -1057,6 +1061,15 @@ BrowserGlue.prototype = {
+     // in this folder. The callModulesFromCategory call below will call them.
+     const earlyTasks = [
+       // personal-browser: checks GitHub for a newer release once a day (see docs/08-obnovleniya.md).
++      // personal-browser: the security center button in the navigation bar.
++      {
++        name: "PbSecurity.addButton",
++        task: () => {
++          ChromeUtils.importESModule(
++            "resource:///modules/PbSecurity.sys.mjs"
++          ).PbSecurity.addButton();
++        },
++      },
+       {
+         name: "PbUpdater.init",
+         task: () => {
+diff --git a/browser/modules/moz.build b/browser/modules/moz.build
+index 4cd790e9..ef068cee 100644
+--- a/browser/modules/moz.build
++++ b/browser/modules/moz.build
+@@ -131,6 +131,7 @@ EXTRA_JS_MODULES += [
+     "PageActions.sys.mjs",
+     "PartnerLinkAttribution.sys.mjs",
+     "PbBrand.sys.mjs",
++    "PbSecurity.sys.mjs",
+     "PbUpdater.sys.mjs",
+     "PermissionPromptTargeting.sys.mjs",
+     "PermissionUI.sys.mjs",
+diff --git a/browser/themes/shared/jar.inc.mn b/browser/themes/shared/jar.inc.mn
+index f09e1bb9..fad2cb85 100644
+--- a/browser/themes/shared/jar.inc.mn
++++ b/browser/themes/shared/jar.inc.mn
+@@ -21,6 +21,7 @@
+   skin/classic/browser/browser-shared.css                      (../shared/browser-shared.css)
+   skin/classic/browser/pb/tokens.css                           (../shared/pb/tokens.css)
+   skin/classic/browser/pb/styles.css                           (../shared/pb/styles.css)
++  skin/classic/browser/pb/shield.svg                           (../shared/pb/shield.svg)
+   skin/classic/browser/formautofill-notification.css           (../shared/formautofill-notification.css)
+   skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
+   skin/classic/browser/menupanel.css                           (../shared/menupanel.css)

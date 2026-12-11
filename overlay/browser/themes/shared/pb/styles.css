@@ -224,3 +224,12 @@
   #tabbrowser-tabs[orient="vertical"] { --tab-selected-shadow: inset 5px 0 0 var(--pb-accent); }
   #tabbrowser-tabs[orient="horizontal"] { --tab-selected-shadow: inset 0 -4px 0 var(--pb-accent); }
 }
+
+/* ---------- security center button (added by PbSecurity.sys.mjs) ---------- */
+#pb-security-button {
+  list-style-image: url("chrome://browser/skin/pb/shield.svg");
+}
+#pb-security-button .toolbarbutton-icon {
+  -moz-context-properties: fill, fill-opacity;
+  fill: var(--toolbarbutton-icon-fill, currentColor);
+}

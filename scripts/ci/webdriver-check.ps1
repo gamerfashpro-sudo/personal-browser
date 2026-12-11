@@ -285,6 +285,125 @@ const done = arguments[arguments.length - 1];
     if ($br.error) { throw "brand override failed: $($br.error)" }
     if ($br.title -like '*Mozilla Firefox*') { Publish-Note warning 'Known issue: title' "window title still says Mozilla Firefox: '$($br.title)'" }
 
+    # Security center: toolbar button, about:pbsecurity (privileged page), level switch against real prefs, "forget everything" on a real cookie and history entry.
+    $sc = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const waitFor = async (fn, ms = 15000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch (e) {} await sleep(200); }
+    return null;
+  };
+  const shot = () => {
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
+    return c.toDataURL("image/png");
+  };
+  const out = {};
+  // The remote agent forces this pref for test sessions; a real profile does not have it.
+  out.agentForcedTracking = Services.prefs.prefHasUserValue("privacy.trackingprotection.enabled");
+  Services.prefs.clearUserPref("privacy.trackingprotection.enabled");
+  const btn = await waitFor(() => document.getElementById("pb-security-button"));
+  out.button = !!btn;
+  if (!btn) return out;
+  out.buttonIcon = getComputedStyle(btn.querySelector(".toolbarbutton-icon")).listStyleImage;
+  btn.click();
+  out.opened = !!(await waitFor(() => gBrowser.selectedBrowser.currentURI.spec == "about:pbsecurity"));
+  if (!out.opened) { out.url = gBrowser.selectedBrowser.currentURI.spec; return out; }
+  const doc = await waitFor(() => { const d = gBrowser.selectedBrowser.contentDocument; return d && d.body && d.body.dataset.level && d; });
+  out.loaded = !!doc;
+  if (!doc) { out.html = String(gBrowser.selectedBrowser.contentDocument?.documentElement?.outerHTML).slice(0, 300); return out; }
+  out.system = doc.nodePrincipal.isSystemPrincipal;
+  out.title = doc.title;
+  const snap = () => ({
+    level: doc.body.dataset.level, on: Number(doc.body.dataset.on), total: Number(doc.body.dataset.total),
+    rows: doc.querySelectorAll(".row").length, verdict: doc.getElementById("verdict").textContent,
+    offRows: [...doc.querySelectorAll('.row[data-state="off"]')].map(r => r.dataset.row),
+    extensions: doc.querySelector('.row[data-row="extensions"] .row-why')?.textContent,
+  });
+  out.initial = snap();
+  out.pngTop = shot();
+  doc.getElementById("forget").scrollIntoView();
+  await sleep(300);
+  out.pngForget = shot();
+  doc.documentElement.scrollTop = 0;
+
+  const KEYS = [
+    "privacy.trackingprotection.enabled", "privacy.trackingprotection.socialtracking.enabled", "privacy.trackingprotection.emailtracking.enabled",
+    "privacy.annotate_channels.strict_list.enabled", "network.http.referer.disallowCrossSiteRelaxingDefault.top_navigation",
+    "privacy.query_stripping.enabled", "privacy.query_stripping.enabled.pbmode", "privacy.fingerprintingProtection",
+    "dom.security.https_only_mode", "privacy.globalprivacycontrol.enabled", "privacy.resistFingerprinting",
+    "media.peerconnection.enabled", "network.http.referer.XOriginTrimmingPolicy", "geo.enabled",
+  ];
+  const read = k => {
+    const t = Services.prefs.getPrefType(k);
+    return t == Services.prefs.PREF_BOOL ? Services.prefs.getBoolPref(k) : Services.prefs.getIntPref(k);
+  };
+  const choose = async level => {
+    doc.querySelector('#levels input[value="' + level + '"]').click();
+    const reached = !!(await waitFor(() => doc.body.dataset.level == level, 8000));
+    await sleep(300);
+    return {
+      reached, snap: snap(),
+      prefs: Object.fromEntries(KEYS.map(k => [k, read(k)])),
+      userSet: KEYS.concat(["browser.contentblocking.category"]).filter(k => Services.prefs.prefHasUserValue(k)),
+      category: Services.prefs.getStringPref("browser.contentblocking.category"),
+    };
+  };
+  out.standard = await choose("standard");
+  out.maximum = await choose("maximum");
+  out.strict = await choose("strict");
+
+  // forget everything: a real cookie and a real history entry from the last hour
+  const host = "pb-forget-test.example";
+  const cv = Services.cookies.add(host, "/", "t", "1", true, false, false, Date.now() + 86400000, {}, Ci.nsICookie.SAMESITE_UNSET, Ci.nsICookie.SCHEME_HTTPS);
+  const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+  await PlacesUtils.history.insert({ url: "https://" + host + "/", visits: [{ date: new Date() }] });
+  out.before = { cookieResult: cv.result, cookies: Services.cookies.getCookiesFromHost(host, {}).length, history: !!(await PlacesUtils.history.fetch("https://" + host + "/")) };
+  doc.querySelector('#range input[value="hour"]').click();
+  const fb = doc.getElementById("forget-button");
+  fb.click();
+  out.confirmText = fb.textContent;
+  fb.click();
+  const st = doc.getElementById("forget-status");
+  await waitFor(() => st.dataset.state == "done" || st.dataset.state == "error", 40000);
+  out.forget = {
+    state: st.dataset.state, text: st.textContent,
+    cookies: Services.cookies.getCookiesFromHost(host, {}).length,
+    history: !!(await PlacesUtils.history.fetch("https://" + host + "/")),
+  };
+  gBrowser.removeTab(gBrowser.selectedTab);
+  return out;
+})().then(done, e => done({ error: String(e), stack: String(e.stack).slice(0, 400) }));
+'@
+    if ($sc.error) { throw "security center script failed: $($sc.error) $($sc.stack)" }
+    foreach ($pair in @(@('pngTop', 'security-center.png'), @('pngForget', 'security-forget.png'))) {
+        if ($sc.($pair[0])) { [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\$($pair[1])"), [Convert]::FromBase64String($sc.($pair[0]).Substring($sc.($pair[0]).IndexOf(',') + 1))) }
+    }
+    $results += "security center: button=$($sc.button) icon=$($sc.buttonIcon) opened=$($sc.opened) loaded=$($sc.loaded) system=$($sc.system) title='$($sc.title)' agentForcedTracking=$($sc.agentForcedTracking)"
+    $results += "security center initial: level=$($sc.initial.level) on=$($sc.initial.on)/$($sc.initial.total) rows=$($sc.initial.rows) off=[$($sc.initial.offRows -join '; ')] extensions='$($sc.initial.extensions)'"
+    $results += "security center forget: before cookies=$($sc.before.cookies) history=$($sc.before.history) (cookie result $($sc.before.cookieResult)); confirm='$($sc.confirmText)'; after state=$($sc.forget.state) cookies=$($sc.forget.cookies) history=$($sc.forget.history) text='$($sc.forget.text)'"
+    if (-not $sc.button) { throw 'security center button is missing from the toolbar' }
+    if (-not $sc.opened) { throw "clicking the button did not open about:pbsecurity (tab is '$($sc.url)')" }
+    if (-not $sc.loaded) { throw "about:pbsecurity did not render: $($sc.html)" }
+    if (-not $sc.system) { throw 'about:pbsecurity is not a privileged (chrome) page' }
+    if ($sc.initial.level -ne 'strict') { throw "default protection level is '$($sc.initial.level)', expected strict" }
+    if ($sc.initial.total -lt 10 -or $sc.initial.rows -lt 11) { throw "state list looks empty: total=$($sc.initial.total) rows=$($sc.initial.rows)" }
+    if ($sc.initial.on -ne $sc.initial.total - 1) { Publish-Note warning 'Security center' "expected every check except the primary password to be on: on=$($sc.initial.on)/$($sc.initial.total), off: $($sc.initial.offRows -join '; ')" }
+    if (-not $sc.standard.reached -or $sc.standard.snap.level -ne 'standard') { throw "level switch to standard failed: $($sc.standard.snap.level)" }
+    if ($sc.standard.prefs.'dom.security.https_only_mode' -or $sc.standard.prefs.'privacy.trackingprotection.enabled' -or $sc.standard.prefs.'privacy.query_stripping.enabled') { throw 'standard level left strict prefs on' }
+    if ($sc.standard.category -ne 'standard') { throw "standard level did not set the category: $($sc.standard.category)" }
+    if (-not $sc.maximum.reached -or $sc.maximum.snap.level -ne 'maximum') { throw "level switch to maximum failed: $($sc.maximum.snap.level)" }
+    if (-not $sc.maximum.prefs.'privacy.resistFingerprinting' -or $sc.maximum.prefs.'media.peerconnection.enabled' -or $sc.maximum.prefs.'geo.enabled' -or $sc.maximum.prefs.'network.http.referer.XOriginTrimmingPolicy' -ne 2) { throw 'maximum level did not set its extra prefs' }
+    if (-not $sc.maximum.prefs.'dom.security.https_only_mode' -or -not $sc.maximum.prefs.'privacy.trackingprotection.enabled') { throw 'maximum level lost strict protections' }
+    if (-not $sc.strict.reached -or $sc.strict.snap.level -ne 'strict') { throw "switching back to strict failed: $($sc.strict.snap.level)" }
+    if ($sc.strict.userSet.Count) { throw "strict level should leave no user values, found: $($sc.strict.userSet -join ', ')" }
+    if ($sc.before.cookies -ne 1 -or -not $sc.before.history) { throw "forget test could not prepare data: cookies=$($sc.before.cookies) history=$($sc.before.history)" }
+    if ($sc.forget.state -ne 'done') { throw "forget everything did not finish: $($sc.forget.state) $($sc.forget.text)" }
+    if ($sc.forget.cookies -ne 0 -or $sc.forget.history) { throw "forget everything left data behind: cookies=$($sc.forget.cookies) history=$($sc.forget.history)" }
+
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
 (async () => {
