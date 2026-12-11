@@ -61,13 +61,12 @@ function Get-Sample([string]$exe) {
         if ($p.CommandLine -match '-contentproc') { $type = ($p.CommandLine.Trim() -split '\s+')[-1].Trim('"') }
         $byPid[[int]$p.ProcessId] = @{ type = $type; ws = [double]$p.WorkingSetSize; commit = [double]$p.PrivatePageCount; priv = $null }
     }
-    $c = Get-Counter -Counter '\Process(firefox*)\Working Set - Private', '\Process(firefox*)\ID Process'
-    $ids = @{}; $pws = @{}
-    foreach ($s in $c.CounterSamples) {
-        if ($s.Path -like '*id process') { $ids[$s.InstanceName] = [int]$s.CookedValue }
-        elseif ($s.Path -like '*working set - private') { $pws[$s.InstanceName] = [double]$s.CookedValue }
+    # one CIM query returns the process id and its private working set together (no instance-name matching)
+    $perf = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "Name LIKE 'firefox%'")
+    foreach ($q in $perf) {
+        $id = [int]$q.IDProcess
+        if ($byPid.ContainsKey($id)) { $byPid[$id].priv = [double]$q.WorkingSetPrivate }
     }
-    foreach ($k in $ids.Keys) { if ($byPid.ContainsKey($ids[$k])) { $byPid[$ids[$k]].priv = $pws[$k] } }
     $missing = @($byPid.Values | Where-Object { $null -eq $_.priv }).Count
     $types = @{}
     foreach ($v in $byPid.Values) {
@@ -77,6 +76,8 @@ function Get-Sample([string]$exe) {
     }
     [ordered]@{
         processes = $byPid.Count
+        perfRows = $perf.Count
+        hasParent = [bool]($byPid.Values | Where-Object { $_.type -eq 'parent' })
         noCounter = $missing
         privateMB = [math]::Round((($byPid.Values | ForEach-Object { [double]$_.priv } | Measure-Object -Sum).Sum) / 1MB, 1)
         workingSetMB = [math]::Round((($byPid.Values | ForEach-Object { $_.ws } | Measure-Object -Sum).Sum) / 1MB, 1)
@@ -107,16 +108,16 @@ try {
                 Remove-Item $hits -ErrorAction SilentlyContinue
                 New-Item $hits -ItemType File | Out-Null
                 $urls = 1..$tabs | ForEach-Object { "http://pb$_.test:$Port/" }
-                $proc = Start-Process $case.exe -ArgumentList (@('-no-remote', '-profile', $prof) + $urls) -PassThru
+                $null = Start-Process $case.exe -ArgumentList (@('-no-remote', '-profile', $prof) + $urls)
                 $deadline = (Get-Date).AddSeconds(120)
                 do { Start-Sleep -Seconds 2; $loaded = @(Get-Content $hits | Sort-Object -Unique).Count } while ($loaded -lt $tabs -and (Get-Date) -lt $deadline)
                 Start-Sleep -Seconds $SettleSeconds
                 $s1 = Get-Sample $case.exe
                 Start-Sleep -Seconds $SettleSeconds
                 $s2 = Get-Sample $case.exe
-                $alive = -not $proc.HasExited
+                $alive = $s2.hasParent
                 $results += [ordered]@{ label = $case.label; rep = $rep; tabs = $tabs; loadedHosts = $loaded; extensionsInstalled = $extCount; alive = $alive; sample1 = $s1; sample2 = $s2 }
-                Publish-Note notice "Run $($case.label) rep$rep tabs$tabs" ("loaded=$loaded alive=$alive ext=$extCount private MB: $($s1.privateMB) -> $($s2.privateMB); processes=$($s2.processes); noCounter=$($s2.noCounter)")
+                Publish-Note notice "Run $($case.label) rep$rep tabs$tabs" ("loaded=$loaded alive=$alive ext=$extCount private MB: $($s1.privateMB) -> $($s2.privateMB); processes=$($s2.processes); perfRows=$($s2.perfRows); noCounter=$($s2.noCounter)")
                 Stop-Browsers
             }
         }
