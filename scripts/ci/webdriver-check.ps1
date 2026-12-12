@@ -583,13 +583,13 @@ const done = arguments[arguments.length - 1];
     if ($sc.initial.level -ne 'strict') { throw "default protection level is '$($sc.initial.level)', expected strict" }
     if ($sc.initial.total -lt 10 -or $sc.initial.rows -lt 11) { throw "state list looks empty: total=$($sc.initial.total) rows=$($sc.initial.rows)" }
     if ($sc.initial.on -ne $sc.initial.total - 1) { Publish-Note warning 'Security center' "expected every check except the primary password to be on: on=$($sc.initial.on)/$($sc.initial.total), off: $($sc.initial.offRows -join '; ')" }
-    if (-not $sc.standard.reached -or $sc.standard.snap.level -ne 'standard') { throw "level switch to standard failed: $($sc.standard.snap.level)" }
+    if (-not $sc.standard.reached -or $sc.standard.snap.level -ne 'standard') { throw "level switch to standard failed: $($sc.standard | ConvertTo-Json -Compress -Depth 6)" }
     if ($sc.standard.prefs.'dom.security.https_only_mode' -or $sc.standard.prefs.'privacy.trackingprotection.enabled' -or $sc.standard.prefs.'privacy.query_stripping.enabled') { throw 'standard level left strict prefs on' }
     if ($sc.standard.category -ne 'standard') { throw "standard level did not set the category: $($sc.standard.category)" }
-    if (-not $sc.maximum.reached -or $sc.maximum.snap.level -ne 'maximum') { throw "level switch to maximum failed: $($sc.maximum.snap.level)" }
+    if (-not $sc.maximum.reached -or $sc.maximum.snap.level -ne 'maximum') { throw "level switch to maximum failed: $($sc.maximum | ConvertTo-Json -Compress -Depth 6)" }
     if (-not $sc.maximum.prefs.'privacy.resistFingerprinting' -or $sc.maximum.prefs.'media.peerconnection.enabled' -or $sc.maximum.prefs.'geo.enabled' -or $sc.maximum.prefs.'network.http.referer.XOriginTrimmingPolicy' -ne 2) { throw 'maximum level did not set its extra prefs' }
     if (-not $sc.maximum.prefs.'dom.security.https_only_mode' -or -not $sc.maximum.prefs.'privacy.trackingprotection.enabled') { throw 'maximum level lost strict protections' }
-    if (-not $sc.strict.reached -or $sc.strict.snap.level -ne 'strict') { throw "switching back to strict failed: $($sc.strict.snap.level)" }
+    if (-not $sc.strict.reached -or $sc.strict.snap.level -ne 'strict') { throw "switching back to strict failed: $($sc.strict | ConvertTo-Json -Compress -Depth 6)" }
     if ($sc.strict.userSet.Count) { throw "strict level should leave no user values, found: $($sc.strict.userSet -join ', ')" }
     if ($sc.before.cookies -ne 1 -or -not $sc.before.history) { throw "forget test could not prepare data: cookies=$($sc.before.cookies) history=$($sc.before.history)" }
     if ($sc.forget.state -ne 'done') { throw "forget everything did not finish: $($sc.forget.state) $($sc.forget.text)" }
