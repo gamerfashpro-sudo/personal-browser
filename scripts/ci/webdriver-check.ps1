@@ -320,6 +320,7 @@ const done = arguments[arguments.length - 1];
       uiState: Services.prefs.getStringPref("browser.uiCustomization.state", "").slice(0, 300),
       console: Services.console.getMessageArray().map(m => m.message).filter(m => /PbSecurity|pb-security|CustomizableUI/i.test(m)).slice(-6).map(m => m.slice(0, 240)),
     };
+    out.buttonDiagText = JSON.stringify(out.buttonDiag);
     return out;
   }
   out.buttonIcon = getComputedStyle(btn.querySelector(".toolbarbutton-icon")).listStyleImage;
@@ -417,7 +418,7 @@ const done = arguments[arguments.length - 1];
     $results += "security center: button=$($sc.button) icon=$($sc.buttonIcon) opened=$($sc.opened) loaded=$($sc.loaded) system=$($sc.system) title='$($sc.title)' agentForcedTracking=$($sc.agentForcedTracking)"
     $results += "security center initial: level=$($sc.initial.level) on=$($sc.initial.on)/$($sc.initial.total) rows=$($sc.initial.rows) off=[$($sc.initial.offRows -join '; ')] extensions='$($sc.initial.extensions)'"
     $results += "security center forget: before cookies=$($sc.before.cookies) history=$($sc.before.history) (cookie result $($sc.before.cookieResult)); confirm='$($sc.confirmText)'; after state=$($sc.forget.state) cookies=$($sc.forget.cookies) history=$($sc.forget.history) text='$($sc.forget.text)'"
-    if (-not $sc.button) { throw "security center button is missing from the toolbar; diagnostics: $($sc.buttonDiag | ConvertTo-Json -Compress -Depth 5)" }
+    if (-not $sc.button) { throw "security center button is missing from the toolbar; diagnostics: $($sc.buttonDiagText); returned keys: $(($sc.PSObject.Properties.Name) -join ',')" }
     if ($sc.diag) { $results += "security center diagnostics (button did not open the page): $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
     if (-not $sc.opened) { throw "about:pbsecurity did not open, neither by the button nor directly (tab is '$($sc.url)'); diagnostics: $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
     if (-not $sc.loaded) { throw "about:pbsecurity did not render: $($sc.html)" }
