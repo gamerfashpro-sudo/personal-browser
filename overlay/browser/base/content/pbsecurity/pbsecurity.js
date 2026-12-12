@@ -80,9 +80,11 @@ function applyLevel(level) {
       PbHost.set(key, expected[key]);
     }
   }
-  // The category only mirrors the set in Firefox's own settings page.
+  // Firefox keeps browser.contentblocking.category in step with the individual protections and, when that pref is
+  // written, rewrites them: category "standard" would clear our values back to the shipped (strict) defaults.
+  // So Standard is written as "custom" (Firefox leaves the values alone), Strict and Maximum use the default category.
   if (level == "standard") {
-    PbHost.set(CATEGORY_KEY, "standard");
+    PbHost.set(CATEGORY_KEY, "custom");
   } else {
     PbHost.clear(CATEGORY_KEY);
   }
