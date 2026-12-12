@@ -185,7 +185,8 @@ const GROUPS = [
       {
         title: "Проверка новых версий",
         why: () => "Раз в сутки браузер смотрит, вышла ли новая версия, и сообщает об этом. Сам ничего не скачивает.",
-        check: () => pref("pb.update.enabled") === true,
+        // the pref has no default; the updater treats a missing value as on
+        check: () => pref("pb.update.enabled") !== false,
       },
       {
         title: "Расширения",

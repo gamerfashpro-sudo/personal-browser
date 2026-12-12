@@ -175,15 +175,15 @@ const done = arguments[arguments.length - 1];
     "privacy.fingerprintingProtection", "network.cookie.cookieBehavior", "privacy.trackingprotection.socialtracking.enabled",
     "privacy.trackingprotection.fingerprinting.enabled", "privacy.trackingprotection.cryptomining.enabled", "privacy.bounceTrackingProtection.mode",
     "network.http.referer.XOriginTrimmingPolicy", "dom.security.https_only_mode", "browser.ml.chat.enabled", "xpinstall.signatures.required"];
-  const wanted = { ubo: "uBlock0@raymondhill.net", darkreader: "addon@darkreader.org", bitwarden: "{446900e4-71c2-419f-a6a7-df9c091e268b}", gesturefy: "{506e023c-7f2b-40a3-8066-bc5deb40aebe}" };
+  const wanted = { ubolite: "uBOLiteRedux@raymondhill.net" };
   const addons = {};
-  for (let i = 0; i < 45 && Object.keys(addons).length < 4; i++) {
+  for (let i = 0; i < 45 && Object.keys(addons).length < 1; i++) {
     for (const [k, id] of Object.entries(wanted)) {
       if (addons[k]) continue;
       const a = await AddonManager.getAddonByID(id);
       if (a) addons[k] = { version: a.version, active: a.isActive, signed: a.signedState };
     }
-    if (Object.keys(addons).length < 4) await new Promise(r => window.setTimeout(r, 2000));
+    if (Object.keys(addons).length < 1) await new Promise(r => window.setTimeout(r, 2000));
   }
   let trr = null;
   try { trr = Services.dns.currentTrrMode; } catch (e) {}
@@ -214,12 +214,12 @@ const done = arguments[arguments.length - 1];
     foreach ($k in $wantEff.Keys) { if ("$($sec.effective.$k)" -ne "$($wantEff[$k])") { $missing += "$k=$($sec.effective.$k) (want $($wantEff[$k]))" } }
     if ($missing) { throw "strict protection / policies not in effect: $($missing -join '; ')" }
     $results += "dns: currentTrrMode=$($sec.trr) (2 = DNS over HTTPS first, native DNS as fallback)"
-    foreach ($k in 'ubo', 'darkreader', 'bitwarden', 'gesturefy') {
+    foreach ($k in 'ubolite') {
         $x = $sec.addons.$k
         if ($x) { $results += "extension ${k}: version $($x.version) active=$($x.active) signedState=$($x.signed)" }
         else { Publish-Note warning 'Extensions' "$k did not install within 90 seconds (needs access to addons.mozilla.org on first start)" }
     }
-    if (-not $sec.addons.ubo) { throw 'uBlock Origin (ad blocker) was not installed' }
+    if (-not $sec.addons.ubolite) { throw 'uBlock Origin Lite (ad blocker) was not installed' }
 
     # Update checker: version stamped by the build, release comparison on fake data, the notification bar, then one live call.
     $upd = Invoke-ChromeAsync @'
