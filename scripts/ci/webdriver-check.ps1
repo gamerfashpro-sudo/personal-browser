@@ -305,9 +305,23 @@ const done = arguments[arguments.length - 1];
   // The remote agent forces this pref for test sessions; a real profile does not have it.
   out.agentForcedTracking = Services.prefs.prefHasUserValue("privacy.trackingprotection.enabled");
   Services.prefs.clearUserPref("privacy.trackingprotection.enabled");
-  const btn = await waitFor(() => document.getElementById("pb-security-button"));
+  const btn = await waitFor(() => document.getElementById("pb-security-button"), 25000);
   out.button = !!btn;
-  if (!btn) return out;
+  if (!btn) {
+    const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+    const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
+    const placement = CustomizableUI.getPlacementOfWidget("pb-security-button");
+    out.buttonDiag = {
+      registered: PbSecurity._registered, addButtonCalled: PbSecurity._button,
+      placement: placement ? placement.area + "#" + placement.position : null,
+      widgetKnown: !!CustomizableUI.getWidget("pb-security-button"),
+      inPalette: !!gNavToolbox.palette.querySelector("#pb-security-button"),
+      navbar: CustomizableUI.getWidgetIdsInArea("nav-bar").slice(0, 20),
+      uiState: Services.prefs.getStringPref("browser.uiCustomization.state", "").slice(0, 300),
+      console: Services.console.getMessageArray().map(m => m.message).filter(m => /PbSecurity|pb-security|CustomizableUI/i.test(m)).slice(-6).map(m => m.slice(0, 240)),
+    };
+    return out;
+  }
   out.buttonIcon = getComputedStyle(btn.querySelector(".toolbarbutton-icon")).listStyleImage;
   const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
   btn.click();
@@ -403,7 +417,7 @@ const done = arguments[arguments.length - 1];
     $results += "security center: button=$($sc.button) icon=$($sc.buttonIcon) opened=$($sc.opened) loaded=$($sc.loaded) system=$($sc.system) title='$($sc.title)' agentForcedTracking=$($sc.agentForcedTracking)"
     $results += "security center initial: level=$($sc.initial.level) on=$($sc.initial.on)/$($sc.initial.total) rows=$($sc.initial.rows) off=[$($sc.initial.offRows -join '; ')] extensions='$($sc.initial.extensions)'"
     $results += "security center forget: before cookies=$($sc.before.cookies) history=$($sc.before.history) (cookie result $($sc.before.cookieResult)); confirm='$($sc.confirmText)'; after state=$($sc.forget.state) cookies=$($sc.forget.cookies) history=$($sc.forget.history) text='$($sc.forget.text)'"
-    if (-not $sc.button) { throw 'security center button is missing from the toolbar' }
+    if (-not $sc.button) { throw "security center button is missing from the toolbar; diagnostics: $($sc.buttonDiag | ConvertTo-Json -Compress -Depth 5)" }
     if ($sc.diag) { $results += "security center diagnostics (button did not open the page): $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
     if (-not $sc.opened) { throw "about:pbsecurity did not open, neither by the button nor directly (tab is '$($sc.url)'); diagnostics: $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
     if (-not $sc.loaded) { throw "about:pbsecurity did not render: $($sc.html)" }
