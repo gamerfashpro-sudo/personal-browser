@@ -317,6 +317,48 @@ const done = arguments[arguments.length - 1];
 '@
     Publish-Note notice 'Probe 3 (wait for the button)' "$probe3"
 
+    # Step-by-step probes of the click and the page (each is its own small call; a failure is reported and the next one still runs).
+    $steps = [ordered]@{
+        'Probe 4 (icon style)' = @'
+const done = arguments[arguments.length - 1];
+const btn = document.getElementById("pb-security-button");
+done(JSON.stringify({ icon: getComputedStyle(btn.querySelector(".toolbarbutton-icon")).listStyleImage, label: btn.getAttribute("label"), disabled: btn.disabled }));
+'@
+        'Probe 5 (click and wait for the page)' = @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const before = gBrowser.tabs.length;
+  document.getElementById("pb-security-button").click();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 8000 && gBrowser.selectedBrowser.currentURI.spec != "about:pbsecurity") await sleep(200);
+  return { uri: gBrowser.selectedBrowser.currentURI.spec, tabsBefore: before, tabsAfter: gBrowser.tabs.length, waitedMs: Date.now() - t0 };
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
+'@
+        'Probe 6 (page loaded)' = @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const t0 = Date.now(); let d = null;
+  while (Date.now() - t0 < 10000) { const x = gBrowser.selectedBrowser.contentDocument; if (x && x.body && x.body.dataset.level) { d = x; break; } await sleep(200); }
+  return { loaded: !!d, uri: gBrowser.selectedBrowser.currentURI.spec, system: d ? d.nodePrincipal.isSystemPrincipal : null, level: d ? d.body.dataset.level : null, rows: d ? d.querySelectorAll(".row").length : null };
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
+'@
+        'Probe 7 (screenshot)' = @'
+const done = arguments[arguments.length - 1];
+try {
+  const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
+  done(JSON.stringify({ chars: c.toDataURL("image/png").length, w: c.width, h: c.height }));
+} catch (e) { done(JSON.stringify({ error: String(e) })); }
+'@
+    }
+    foreach ($name in $steps.Keys) {
+        try { Publish-Note notice $name "$(Invoke-ChromeAsync $steps[$name])" }
+        catch { Publish-Note warning $name "failed: $($_.Exception.Message)" }
+    }
+
     # Security center: toolbar button, about:pbsecurity (privileged page), level switch against real prefs, "forget everything" on a real cookie and history entry.
     $scRaw = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
