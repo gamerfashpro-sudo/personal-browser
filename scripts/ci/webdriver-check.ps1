@@ -432,6 +432,8 @@ const done = arguments[arguments.length - 1];
     return c.toDataURL("image/png");
   };
   const out = {};
+  const mark = m => { window.__pbStage = m; };
+  mark('start');
   // The remote agent forces this pref for test sessions; a real profile does not have it.
   out.agentForcedTracking = Services.prefs.prefHasUserValue("privacy.trackingprotection.enabled");
   Services.prefs.clearUserPref("privacy.trackingprotection.enabled");
@@ -453,8 +455,10 @@ const done = arguments[arguments.length - 1];
     out.buttonDiagText = JSON.stringify(out.buttonDiag);
     return out;
   }
+  mark('button found');
   out.buttonIcon = getComputedStyle(btn.querySelector(".toolbarbutton-icon")).listStyleImage;
   const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
+  mark('click');
   btn.click();
   out.buttonOpened = !!(await waitFor(() => gBrowser.selectedBrowser.currentURI.spec == "about:pbsecurity", 8000));
   if (!out.buttonOpened) {
@@ -476,6 +480,7 @@ const done = arguments[arguments.length - 1];
   }
   if (!out.opened) { out.url = gBrowser.selectedBrowser.currentURI.spec; return out; }
   const doc = await waitFor(() => { const d = gBrowser.selectedBrowser.contentDocument; return d && d.body && d.body.dataset.level && d; });
+  mark('page wait done');
   out.loaded = !!doc;
   if (!doc) { out.html = String(gBrowser.selectedBrowser.contentDocument?.documentElement?.outerHTML).slice(0, 300); return out; }
   out.system = doc.nodePrincipal.isSystemPrincipal;
@@ -486,10 +491,12 @@ const done = arguments[arguments.length - 1];
     offRows: [...doc.querySelectorAll('.row[data-state="off"]')].map(r => r.dataset.row),
     extensions: doc.querySelector('.row[data-row="extensions"] .row-why')?.textContent,
   });
+  mark('snap');
   out.initial = snap();
   out.pngTop = shot();
   doc.getElementById("forget").scrollIntoView();
   await sleep(300);
+  mark('shot forget');
   out.pngForget = shot();
   doc.documentElement.scrollTop = 0;
 
@@ -515,33 +522,40 @@ const done = arguments[arguments.length - 1];
       category: Services.prefs.getStringPref("browser.contentblocking.category"),
     };
   };
+  mark("standard");
   out.standard = await choose("standard");
+  mark("maximum");
   out.maximum = await choose("maximum");
+  mark("strict");
   out.strict = await choose("strict");
 
   // forget everything: a real cookie and a real history entry from the last hour
+  mark("forget seed");
   const host = "pb-forget-test.example";
   const cv = Services.cookies.add(host, "/", "t", "1", true, false, false, Date.now() + 86400000, {}, Ci.nsICookie.SAMESITE_UNSET, Ci.nsICookie.SCHEME_HTTPS);
   const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
   await PlacesUtils.history.insert({ url: "https://" + host + "/", visits: [{ date: new Date() }] });
   out.before = { cookieResult: cv.result, cookies: Services.cookies.getCookiesFromHost(host, {}).length, history: !!(await PlacesUtils.history.fetch("https://" + host + "/")) };
   doc.querySelector('#range input[value="hour"]').click();
+  mark("forget click");
   const fb = doc.getElementById("forget-button");
   fb.click();
   out.confirmText = fb.textContent;
   fb.click();
   const st = doc.getElementById("forget-status");
+  mark("forget wait");
   await waitFor(() => st.dataset.state == "done" || st.dataset.state == "error", 40000);
   out.forget = {
     state: st.dataset.state, text: st.textContent,
     cookies: Services.cookies.getCookiesFromHost(host, {}).length,
     history: !!(await PlacesUtils.history.fetch("https://" + host + "/")),
   };
+  mark('finished');
   gBrowser.removeTab(gBrowser.selectedTab);
   return out;
 })().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e), stack: String(e.stack).slice(0, 400) })));
 '@
-    if (-not $scRaw) { throw 'security center script returned nothing (the browser gave a null result)' }
+    if (-not $scRaw) { $stage = try { Invoke-Chrome 'return String(window.__pbStage)' } catch { "unreadable: $($_.Exception.Message)" }; throw "security center script returned nothing (raw type: $(if ($null -eq $scRaw) { 'null' } else { $scRaw.GetType().Name }); last stage reached: $stage)" }
     $sc = $scRaw | ConvertFrom-Json
     if ($sc.error) { throw "security center script failed: $($sc.error) $($sc.stack)" }
     foreach ($pair in @(@('pngTop', 'security-center.png'), @('pngForget', 'security-forget.png'))) {
