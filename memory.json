@@ -1,0 +1,1898 @@
+[
+  {
+    "label": "stock",
+    "rep": 1,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 445.1,
+      "workingSetMB": 895.7,
+      "commitMB": 700.9,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 50.6,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 273.1,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 109.9,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 385.7,
+      "workingSetMB": 789.5,
+      "commitMB": 606.8,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 50.5,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 216.5,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 107.49999999999999,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "stock",
+    "rep": 1,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 566.5,
+      "workingSetMB": 1256.8,
+      "commitMB": 845.1,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 53.3,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 177.1,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 325.09999999999997,
+          "n": 13
+        }
+      }
+    },
+    "sample2": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 546.9,
+      "workingSetMB": 1235.3,
+      "commitMB": 835.1,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 53.2,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 159.8,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 322.8,
+          "n": 13
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-noext",
+    "rep": 1,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 389.8,
+      "workingSetMB": 837.0,
+      "commitMB": 636.3,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 24.3,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 231.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 122.70000000000002,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 364.1,
+      "workingSetMB": 783.4,
+      "commitMB": 595.3,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 24.1,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 208.4,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 120.30000000000001,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-noext",
+    "rep": 1,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 606.4,
+      "workingSetMB": 1385.4,
+      "commitMB": 901.7,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.2,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 22.7,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 185.3,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 387.00000000000006,
+          "n": 15
+        }
+      }
+    },
+    "sample2": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 591.3,
+      "workingSetMB": 1370.8,
+      "commitMB": 902.6,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.2,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 22.8,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 173.1,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 384.20000000000005,
+          "n": 15
+        }
+      }
+    }
+  },
+  {
+    "label": "ours",
+    "rep": 1,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 474.1,
+      "workingSetMB": 897.2,
+      "commitMB": 696.5,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.0,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.7,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 290.2,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 151.79999999999998,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 435.3,
+      "workingSetMB": 859.5,
+      "commitMB": 694.0,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.0,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.8,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 258.1,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 145.0,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "ours",
+    "rep": 1,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 835.0,
+      "workingSetMB": 1652.9,
+      "commitMB": 1148.7,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.0,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 238.0,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 565.6999999999999,
+          "n": 15
+        }
+      }
+    },
+    "sample2": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 748.1,
+      "workingSetMB": 1567.3,
+      "commitMB": 1148.8,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.2,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 206.3,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 510.20000000000005,
+          "n": 15
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch1",
+    "rep": 1,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 9,
+      "perfRows": 9,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 430.7,
+      "workingSetMB": 814.1,
+      "commitMB": 637.4,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 23.6,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 262.9,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 133.0,
+          "n": 4
+        }
+      }
+    },
+    "sample2": {
+      "processes": 9,
+      "perfRows": 9,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 379.2,
+      "workingSetMB": 756.6,
+      "commitMB": 604.5,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 23.3,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 221.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 122.9,
+          "n": 4
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch1",
+    "rep": 1,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 824.0,
+      "workingSetMB": 1594.7,
+      "commitMB": 1117.9,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.2,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 19.9,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 241.4,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 551.4,
+          "n": 13
+        }
+      }
+    },
+    "sample2": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 738.5,
+      "workingSetMB": 1509.8,
+      "commitMB": 1123.7,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.2,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.0,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 214.2,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 492.8999999999999,
+          "n": 13
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch0",
+    "rep": 1,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 8,
+      "perfRows": 8,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 431.4,
+      "workingSetMB": 781.7,
+      "commitMB": 625.5,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 23.1,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 271.2,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 125.7,
+          "n": 3
+        }
+      }
+    },
+    "sample2": {
+      "processes": 8,
+      "perfRows": 8,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 410.3,
+      "workingSetMB": 764.0,
+      "commitMB": 622.9,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 23.1,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 256.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 119.1,
+          "n": 3
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch0",
+    "rep": 1,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 17,
+      "perfRows": 17,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 817.6,
+      "workingSetMB": 1563.6,
+      "commitMB": 1103.8,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.1,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 242.3,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 543.6999999999999,
+          "n": 12
+        }
+      }
+    },
+    "sample2": {
+      "processes": 17,
+      "perfRows": 17,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 726.1,
+      "workingSetMB": 1472.2,
+      "commitMB": 1103.4,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.0,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 210.5,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 484.49999999999994,
+          "n": 12
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-sleep",
+    "rep": 1,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 211.1,
+      "workingSetMB": 535.4,
+      "commitMB": 647.7,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.3,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.6,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 10.2,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 131.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 59.8,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 204.3,
+      "workingSetMB": 442.6,
+      "commitMB": 641.4,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.3,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.6,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 9.3,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 126.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 58.89999999999999,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-sleep",
+    "rep": 1,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 209.9,
+      "workingSetMB": 529.6,
+      "commitMB": 601.4,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.4,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.7,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 10.5,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 120.3,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 69.4,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 205.7,
+      "workingSetMB": 431.1,
+      "commitMB": 598.2,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.3,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.7,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 9.9,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 117.5,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 69.0,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "stock",
+    "rep": 2,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 488.5,
+      "workingSetMB": 902.9,
+      "commitMB": 708.2,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.0,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 53.4,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 314.2,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 109.7,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 398.4,
+      "workingSetMB": 806.2,
+      "commitMB": 612.7,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.0,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 53.5,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 227.1,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 106.7,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "stock",
+    "rep": 2,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 560.8,
+      "workingSetMB": 1254.8,
+      "commitMB": 839.2,
+      "types": {
+        "utility": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 54.2,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 169.7,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 325.4,
+          "n": 13
+        }
+      }
+    },
+    "sample2": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 549.3,
+      "workingSetMB": 1239.0,
+      "commitMB": 834.5,
+      "types": {
+        "utility": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 54.1,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 160.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 323.19999999999993,
+          "n": 13
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-noext",
+    "rep": 2,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 414.9,
+      "workingSetMB": 835.0,
+      "commitMB": 634.8,
+      "types": {
+        "utility": {
+          "privMB": 3.8,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 22.5,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 258.2,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 122.69999999999999,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 378.6,
+      "workingSetMB": 798.2,
+      "commitMB": 604.8,
+      "types": {
+        "utility": {
+          "privMB": 3.8,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 22.2,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 224.8,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 120.10000000000001,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-noext",
+    "rep": 2,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 0,
+    "alive": true,
+    "sample1": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 613.6,
+      "workingSetMB": 1391.1,
+      "commitMB": 921.7,
+      "types": {
+        "utility": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 22.7,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 182.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 396.7,
+          "n": 15
+        }
+      }
+    },
+    "sample2": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 602.7,
+      "workingSetMB": 1380.6,
+      "commitMB": 926.4,
+      "types": {
+        "utility": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 23.1,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 175.8,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 392.3,
+          "n": 15
+        }
+      }
+    }
+  },
+  {
+    "label": "ours",
+    "rep": 2,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 464.0,
+      "workingSetMB": 887.8,
+      "commitMB": 684.7,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.0,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.4,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 282.8,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 149.4,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 435.6,
+      "workingSetMB": 862.0,
+      "commitMB": 678.4,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.0,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.6,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 263.9,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 139.70000000000002,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "ours",
+    "rep": 2,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 849.1,
+      "workingSetMB": 1666.9,
+      "commitMB": 1166.1,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 19.7,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 250.3,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 567.6999999999999,
+          "n": 15
+        }
+      }
+    },
+    "sample2": {
+      "processes": 20,
+      "perfRows": 20,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 762.9,
+      "workingSetMB": 1581.4,
+      "commitMB": 1160.2,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.1,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 221.4,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 509.8999999999999,
+          "n": 15
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch1",
+    "rep": 2,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 9,
+      "perfRows": 9,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 444.3,
+      "workingSetMB": 818.8,
+      "commitMB": 651.2,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.2,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.6,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 276.9,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 135.4,
+          "n": 4
+        }
+      }
+    },
+    "sample2": {
+      "processes": 9,
+      "perfRows": 9,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 414.4,
+      "workingSetMB": 790.6,
+      "commitMB": 648.7,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.2,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.6,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 255.3,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 127.0,
+          "n": 4
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch1",
+    "rep": 2,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 840.2,
+      "workingSetMB": 1609.7,
+      "commitMB": 1139.8,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 22.4,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 247.6,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 559.0,
+          "n": 13
+        }
+      }
+    },
+    "sample2": {
+      "processes": 18,
+      "perfRows": 18,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 752.1,
+      "workingSetMB": 1522.1,
+      "commitMB": 1131.0,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.7,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 22.3,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 214.8,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 503.7,
+          "n": 13
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch0",
+    "rep": 2,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 8,
+      "perfRows": 8,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 441.5,
+      "workingSetMB": 792.1,
+      "commitMB": 635.9,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.4,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 286.0,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 123.8,
+          "n": 3
+        }
+      }
+    },
+    "sample2": {
+      "processes": 8,
+      "perfRows": 8,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 379.6,
+      "workingSetMB": 735.6,
+      "commitMB": 586.0,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.5,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 227.9,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 119.89999999999999,
+          "n": 3
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-prelaunch0",
+    "rep": 2,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 17,
+      "perfRows": 17,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 811.4,
+      "workingSetMB": 1560.4,
+      "commitMB": 1100.9,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 19.9,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 236.1,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 544.0999999999999,
+          "n": 12
+        }
+      }
+    },
+    "sample2": {
+      "processes": 17,
+      "perfRows": 17,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 742.2,
+      "workingSetMB": 1489.9,
+      "commitMB": 1106.3,
+      "types": {
+        "utility": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.6,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 4.1,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 20.0,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 220.9,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 490.0,
+          "n": 12
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-sleep",
+    "rep": 2,
+    "tabs": 1,
+    "loadedHosts": 1,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 210.9,
+      "workingSetMB": 531.3,
+      "commitMB": 637.7,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.3,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.7,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 10.4,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 124.7,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 66.3,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 203.3,
+      "workingSetMB": 443.4,
+      "commitMB": 632.3,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.3,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.6,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 9.3,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 119.7,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 64.9,
+          "n": 6
+        }
+      }
+    }
+  },
+  {
+    "label": "ours-sleep",
+    "rep": 2,
+    "tabs": 8,
+    "loadedHosts": 8,
+    "missingHosts": [],
+    "extensionsInstalled": 2,
+    "alive": true,
+    "sample1": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 207.1,
+      "workingSetMB": 529.9,
+      "commitMB": 599.9,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.3,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.6,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 11.9,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 119.1,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 66.60000000000001,
+          "n": 6
+        }
+      }
+    },
+    "sample2": {
+      "processes": 11,
+      "perfRows": 11,
+      "hasParent": true,
+      "noCounter": 0,
+      "privateMB": 200.2,
+      "workingSetMB": 444.2,
+      "commitMB": 596.2,
+      "types": {
+        "utility": {
+          "privMB": 3.5,
+          "n": 1
+        },
+        "socket": {
+          "privMB": 3.3,
+          "n": 1
+        },
+        "rdd": {
+          "privMB": 2.6,
+          "n": 1
+        },
+        "gpu": {
+          "privMB": 10.8,
+          "n": 1
+        },
+        "parent": {
+          "privMB": 114.3,
+          "n": 1
+        },
+        "tab": {
+          "privMB": 66.0,
+          "n": 6
+        }
+      }
+    }
+  }
+]
