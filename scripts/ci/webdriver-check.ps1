@@ -432,7 +432,8 @@ const done = arguments[arguments.length - 1];
     return c.toDataURL("image/png");
   };
   const out = {};
-  const mark = m => { window.__pbStage = m; };
+  const stageFile = PathUtils.join(PathUtils.tempDir, 'pbstage.txt');
+  const mark = m => { window.__pbStage = m; IOUtils.writeUTF8(stageFile, m + '\n', { mode: 'appendOrCreate' }); };
   mark('start');
   // The remote agent forces this pref for test sessions; a real profile does not have it.
   out.agentForcedTracking = Services.prefs.prefHasUserValue("privacy.trackingprotection.enabled");
@@ -555,7 +556,14 @@ const done = arguments[arguments.length - 1];
   return out;
 })().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e), stack: String(e.stack).slice(0, 400) })));
 '@
-    if (-not $scRaw) { $stage = try { Invoke-Chrome 'return String(window.__pbStage)' } catch { "unreadable: $($_.Exception.Message)" }; throw "security center script returned nothing (raw type: $(if ($null -eq $scRaw) { 'null' } else { $scRaw.GetType().Name }); last stage reached: $stage)" }
+    if (-not $scRaw) {
+        $stageFile = Join-Path ([IO.Path]::GetTempPath()) 'pbstage.txt'
+        $stages = if (Test-Path $stageFile) { (Get-Content $stageFile) -join ' > ' } else { 'no stage file' }
+        $alive = @(Get-Process firefox -ErrorAction SilentlyContinue).Count
+        $dumps = @(Get-ChildItem -Recurse -Filter '*.dmp' -Path $ProfileDir -ErrorAction SilentlyContinue).Count
+        $sessionState = try { Invoke-Chrome 'return "alive"' } catch { "session error: $($_.Exception.Message) $($_.ErrorDetails.Message)" }
+        throw "security center script returned nothing (raw type: $(if ($null -eq $scRaw) { 'null' } else { $scRaw.GetType().Name })); stages: $stages; firefox processes: $alive; crash dumps: $dumps; session: $sessionState"
+    }
     $sc = $scRaw | ConvertFrom-Json
     if ($sc.error) { throw "security center script failed: $($sc.error) $($sc.stack)" }
     foreach ($pair in @(@('pngTop', 'security-center.png'), @('pngForget', 'security-forget.png'))) {
