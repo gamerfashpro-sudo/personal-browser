@@ -381,6 +381,19 @@ const done = arguments[arguments.length - 1];
   };
 })().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
 '@
+    $steps['Probe 10 (why the level is what it is)'] = @'
+const done = arguments[arguments.length - 1];
+const d = gBrowser.selectedBrowser.contentDocument;
+const keys = ["privacy.trackingprotection.enabled", "privacy.trackingprotection.socialtracking.enabled", "privacy.trackingprotection.emailtracking.enabled",
+  "privacy.annotate_channels.strict_list.enabled", "network.http.referer.disallowCrossSiteRelaxingDefault.top_navigation",
+  "privacy.query_stripping.enabled", "privacy.query_stripping.enabled.pbmode", "privacy.fingerprintingProtection",
+  "dom.security.https_only_mode", "privacy.globalprivacycontrol.enabled", "privacy.resistFingerprinting",
+  "media.peerconnection.enabled", "network.http.referer.XOriginTrimmingPolicy", "geo.enabled", "browser.contentblocking.category"];
+done(JSON.stringify({
+  level: d.body.dataset.level, on: d.body.dataset.on, total: d.body.dataset.total, verdict: d.getElementById("verdict").textContent,
+  userSet: keys.filter(k => Services.prefs.prefHasUserValue(k)),
+}));
+'@
     foreach ($name in $steps.Keys) {
         try { Publish-Note notice $name "$(Invoke-ChromeAsync $steps[$name])" }
         catch { Publish-Note warning $name "failed: $($_.Exception.Message)" }

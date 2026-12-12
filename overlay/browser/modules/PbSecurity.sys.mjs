@@ -72,7 +72,8 @@ export const PbSecurity = {
         onCommand(event) {
           PbSecurity.commands = (PbSecurity.commands || 0) + 1;
           try {
-            event.target.ownerGlobal.openTrustedLinkIn(ABOUT, "tab");
+            // Firefox 153 elements have documentGlobal; ownerGlobal is gone (verified in CustomizableWidgets.sys.mjs)
+            event.target.documentGlobal.openTrustedLinkIn(ABOUT, "tab");
           } catch (e) {
             PbSecurity.commandError = String(e);
             console.error("PbSecurity: cannot open the page", e);
