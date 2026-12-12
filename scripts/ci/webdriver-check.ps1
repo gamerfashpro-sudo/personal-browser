@@ -285,6 +285,38 @@ const done = arguments[arguments.length - 1];
     if ($br.error) { throw "brand override failed: $($br.error)" }
     if ($br.title -like '*Mozilla Firefox*') { Publish-Note warning 'Known issue: title' "window title still says Mozilla Firefox: '$($br.title)'" }
 
+    # Facts about the security center button before the long script runs (separate small calls, so a failure shows which one breaks).
+    $probe1 = Invoke-Chrome @'
+const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
+const pl = CustomizableUI.getPlacementOfWidget("pb-security-button");
+return JSON.stringify({
+  button: !!document.getElementById("pb-security-button"),
+  registered: PbSecurity._registered, addButtonCalled: PbSecurity._button,
+  placement: pl ? pl.area + "#" + pl.position : null,
+  widgetKnown: !!CustomizableUI.getWidget("pb-security-button"),
+  navbar: CustomizableUI.getWidgetIdsInArea("nav-bar").slice(0, 20),
+  windows: [...Services.wm.getEnumerator("navigator:browser")].length,
+  console: Services.console.getMessageArray().map(m => m.message).filter(m => /PbSecurity|pb-security|CustomizableUI/i.test(m)).slice(-6).map(m => m.slice(0, 240)),
+});
+'@
+    Publish-Note notice 'Probe 1 (sync)' "$probe1"
+    $probe2 = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+done(JSON.stringify({ ping: 1 }));
+'@
+    Publish-Note notice 'Probe 2 (tiny async)' "$probe2"
+    $probe3 = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const t0 = Date.now(); let btn = null;
+  while (Date.now() - t0 < 12000 && !btn) { btn = document.getElementById("pb-security-button"); if (!btn) await sleep(200); }
+  return { button: !!btn, waitedMs: Date.now() - t0 };
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
+'@
+    Publish-Note notice 'Probe 3 (wait for the button)' "$probe3"
+
     # Security center: toolbar button, about:pbsecurity (privileged page), level switch against real prefs, "forget everything" on a real cookie and history entry.
     $scRaw = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
