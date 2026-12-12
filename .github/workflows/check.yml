@@ -1,0 +1,82 @@
+# Fast loop: runs the browser check against the build that an earlier "Build and release" run already produced,
+# so a change to the check itself takes minutes instead of a full build.
+# The build run id is read from scripts/ci/check-run-id.txt (or given by hand with workflow_dispatch).
+name: Check a finished build
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Build run id (empty = scripts/ci/check-run-id.txt)'
+        required: false
+        default: ''
+  push:
+    branches: [stage-3]
+    paths:
+      - '.github/workflows/check.yml'
+      - 'scripts/ci/check-run-id.txt'
+      - 'scripts/ci/webdriver-check.ps1'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the portable build of an earlier run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_RUN: ${{ inputs.run_id }}
+        run: |
+          . ./scripts/ci/common.ps1
+          $id = if ($env:INPUT_RUN) { $env:INPUT_RUN } else { (Get-Content scripts/ci/check-run-id.txt -Raw).Trim() }
+          if ($id -notmatch '^\d+$') { Publish-Note error 'Run id' "not a number: '$id'"; exit 1 }
+          gh run download $id -n build-output -D dl
+          if ($LASTEXITCODE -ne 0) { Publish-Note error 'Download' "no build-output for run $id (expired after 3 days?)"; exit 1 }
+          $zip = Get-ChildItem dl -Filter '*-portable.zip' | Select-Object -First 1
+          if (-not $zip) { Publish-Note error 'Download' 'no portable zip in build-output'; exit 1 }
+          Expand-Archive $zip.FullName pb
+          $app = (Resolve-Path 'pb\PersonalBrowser\app').Path
+          "APP=$app" >> $env:GITHUB_ENV
+          Publish-Note notice 'Build under check' "run $id, $($zip.Name)"
+
+      - name: Browser check
+        run: |
+          . ./scripts/ci/common.ps1
+          $version = (Select-String -Path "$env:APP\application.ini" -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force out | Out-Null
+          ./scripts/ci/webdriver-check.ps1 -Binary "$env:APP\firefox.exe" -ExpectedVersion $version -ExpectBrand 'Personal Browser' -ExpectLocale ru -ProfileDir "$env:RUNNER_TEMP\profile"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Publish snapshots to ci-results branch
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          $pngs = Get-ChildItem out -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $pngs) { Write-Host 'no snapshots'; exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'results'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item $pngs.FullName $dir
+          "check run=$env:GITHUB_RUN_ID commit=$env:GITHUB_SHA" | Set-Content (Join-Path $dir 'INFO.txt')
+          git -C $dir init -q -b ci-results
+          git -C $dir config user.name 'ci'
+          git -C $dir config user.email 'ci@users.noreply.github.com'
+          git -C $dir add -A
+          git -C $dir commit -q -m "Snapshots of check run $env:GITHUB_RUN_ID"
+          git -C $dir push --force "https://x-access-token:$($env:TOKEN)@github.com/$($env:REPO).git" ci-results
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning title=Snapshots::push to ci-results failed'; exit 0 }

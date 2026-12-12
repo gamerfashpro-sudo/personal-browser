@@ -13,6 +13,9 @@ on:
       - '.github/workflows/memory.yml'
       - 'scripts/ci/measure-memory.ps1'
       - 'scripts/ci/memory-server.py'
+      - '.github/workflows/check.yml'
+      - 'scripts/ci/check-run-id.txt'
+      - 'scripts/ci/webdriver-check.ps1'
 
 permissions:
   contents: read

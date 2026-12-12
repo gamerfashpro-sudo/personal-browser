@@ -286,7 +286,7 @@ const done = arguments[arguments.length - 1];
     if ($br.title -like '*Mozilla Firefox*') { Publish-Note warning 'Known issue: title' "window title still says Mozilla Firefox: '$($br.title)'" }
 
     # Security center: toolbar button, about:pbsecurity (privileged page), level switch against real prefs, "forget everything" on a real cookie and history entry.
-    $sc = Invoke-ChromeAsync @'
+    $scRaw = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
 (async () => {
   const sleep = ms => new Promise(r => window.setTimeout(r, ms));
@@ -409,8 +409,10 @@ const done = arguments[arguments.length - 1];
   };
   gBrowser.removeTab(gBrowser.selectedTab);
   return out;
-})().then(done, e => done({ error: String(e), stack: String(e.stack).slice(0, 400) }));
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e), stack: String(e.stack).slice(0, 400) })));
 '@
+    if (-not $scRaw) { throw 'security center script returned nothing (the browser gave a null result)' }
+    $sc = $scRaw | ConvertFrom-Json
     if ($sc.error) { throw "security center script failed: $($sc.error) $($sc.stack)" }
     foreach ($pair in @(@('pngTop', 'security-center.png'), @('pngForget', 'security-forget.png'))) {
         if ($sc.($pair[0])) { [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\$($pair[1])"), [Convert]::FromBase64String($sc.($pair[0]).Substring($sc.($pair[0]).IndexOf(',') + 1))) }
