@@ -525,10 +525,13 @@ const done = arguments[arguments.length - 1];
   };
   mark("standard");
   out.standard = await choose("standard");
+  // Firefox asks "request pages in English?" (modal) on the first web request once resistFingerprinting is on and the language is not English; that prompt would abort the test session.
+  Services.prefs.setIntPref("privacy.spoof_english", 1);
   mark("maximum");
   out.maximum = await choose("maximum");
   mark("strict");
   out.strict = await choose("strict");
+  Services.prefs.clearUserPref("privacy.spoof_english");
 
   // forget everything: a real cookie and a real history entry from the last hour
   mark("forget seed");
