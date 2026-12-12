@@ -317,6 +317,22 @@ const done = arguments[arguments.length - 1];
 '@
     Publish-Note notice 'Probe 3 (wait for the button)' "$probe3"
 
+    # Does an async script that runs longer than the default 30 s script timeout come back as null? (reproduce first, then raise the limit)
+    $long = @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const t0 = Date.now();
+  await sleep(35000);
+  return { sleptMs: Date.now() - t0 };
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
+'@
+    try { $r = Invoke-ChromeAsync $long; Publish-Note notice 'Probe 11 (35 s script, default timeout)' $(if ($null -eq $r) { 'null result' } else { "$r" }) }
+    catch { Publish-Note notice 'Probe 11 (35 s script, default timeout)' "exception: $($_.Exception.Message)" }
+    Invoke-RestMethod "$($script:session)/timeouts" -Method Post -Body (@{ script = 120000 } | ConvertTo-Json) -ContentType 'application/json' | Out-Null
+    try { $r = Invoke-ChromeAsync $long; Publish-Note notice 'Probe 12 (35 s script, script timeout 120 s)' $(if ($null -eq $r) { 'null result' } else { "$r" }) }
+    catch { Publish-Note notice 'Probe 12 (35 s script, script timeout 120 s)' "exception: $($_.Exception.Message)" }
+
     # Step-by-step probes of the click and the page (each is its own small call; a failure is reported and the next one still runs).
     $steps = [ordered]@{
         'Probe 4 (icon style)' = @'
