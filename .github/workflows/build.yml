@@ -13,6 +13,7 @@ on:
       - '.github/workflows/memory.yml'
       - 'scripts/ci/measure-memory.ps1'
       - 'scripts/ci/memory-server.py'
+      - 'scripts/ci/memory-run-id.txt'
       - '.github/workflows/check.yml'
       - 'scripts/ci/check-run-id.txt'
       - 'scripts/ci/webdriver-check.ps1'
@@ -188,7 +189,7 @@ jobs:
           - Защита от фишинга Google (Safe Browsing): $(if ($env:SB_STATE -eq 'with key') { 'включена' } else { 'не включена, нет ключа Google' }).
           - Установщик без цифровой подписи: Windows SmartScreen может предупредить.
           - Исполняемый файл пока называется firefox.exe, а значок окна в панели задач может быть прежним.
-          - Память: без расширений браузер расходует столько же, сколько обычный Firefox (замер в docs/11-pamyat.md). «Меньше Firefox» пока не доказано: выгрузка неактивных вкладок ещё не сделана.
+          - Память: без расширений браузер расходует столько же, сколько обычный Firefox (замер в docs/11-pamyat.md). Вкладки, которыми не пользовались 20 минут, выгружаются из памяти (параметр pb.sleep.minutes, 0 выключает; не трогаются закреплённые вкладки, вкладки со звуком, видео и звонками). Сколько это экономит, замеряется отдельно: «меньше Firefox» пока не доказано.
 
           **Файлы:** `-setup.exe` ставится без прав администратора и удаляется через «Приложения». `-portable.zip` не ставится: распакуйте и запустите PersonalBrowser.cmd, профиль лежит рядом в папке data. Контрольные суммы в SHA256SUMS.txt.
 

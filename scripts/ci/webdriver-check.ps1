@@ -27,6 +27,7 @@ function Start-Browser {
     $body = @{ capabilities = @{ alwaysMatch = @{ 'moz:firefoxOptions' = $firefoxOptions } } } | ConvertTo-Json -Depth 6
     $new = Invoke-RestMethod "$base/session" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 240
     $script:session = "$base/session/$($new.value.sessionId)"
+    Invoke-RestMethod "$($script:session)/timeouts" -Method Post -Body (@{ script = 120000 } | ConvertTo-Json) -ContentType 'application/json' | Out-Null
     return $new.value.capabilities.browserVersion
 }
 
@@ -285,135 +286,56 @@ const done = arguments[arguments.length - 1];
     if ($br.error) { throw "brand override failed: $($br.error)" }
     if ($br.title -like '*Mozilla Firefox*') { Publish-Note warning 'Known issue: title' "window title still says Mozilla Firefox: '$($br.title)'" }
 
-    # Facts about the security center button before the long script runs (separate small calls, so a failure shows which one breaks).
-    $probe1 = Invoke-Chrome @'
-const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
-const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
-const pl = CustomizableUI.getPlacementOfWidget("pb-security-button");
-return JSON.stringify({
-  button: !!document.getElementById("pb-security-button"),
-  registered: PbSecurity._registered, addButtonCalled: PbSecurity._button,
-  placement: pl ? pl.area + "#" + pl.position : null,
-  widgetKnown: !!CustomizableUI.getWidget("pb-security-button"),
-  navbar: CustomizableUI.getWidgetIdsInArea("nav-bar").slice(0, 20),
-  windows: [...Services.wm.getEnumerator("navigator:browser")].length,
-  console: Services.console.getMessageArray().map(m => m.message).filter(m => /PbSecurity|pb-security|CustomizableUI/i.test(m)).slice(-6).map(m => m.slice(0, 240)),
-});
-'@
-    Publish-Note notice 'Probe 1 (sync)' "$probe1"
-    $probe2 = Invoke-ChromeAsync @'
-const done = arguments[arguments.length - 1];
-done(JSON.stringify({ ping: 1 }));
-'@
-    Publish-Note notice 'Probe 2 (tiny async)' "$probe2"
-    $probe3 = Invoke-ChromeAsync @'
+    # Sleeping tabs: an idle background tab is unloaded, a pinned, a recent and the selected tab are not, and the unloaded tab comes back.
+    $slp = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
 (async () => {
+  const { PbSleep } = ChromeUtils.importESModule("resource:///modules/PbSleep.sys.mjs");
   const sleep = ms => new Promise(r => window.setTimeout(r, ms));
-  const t0 = Date.now(); let btn = null;
-  while (Date.now() - t0 < 12000 && !btn) { btn = document.getElementById("pb-security-button"); if (!btn) await sleep(200); }
-  return { button: !!btn, waitedMs: Date.now() - t0 };
-})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
-'@
-    Publish-Note notice 'Probe 3 (wait for the button)' "$probe3"
-
-    # Does an async script that runs longer than the default 30 s script timeout come back as null? (reproduce first, then raise the limit)
-    $long = @'
-const done = arguments[arguments.length - 1];
-(async () => {
-  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
-  const t0 = Date.now();
-  await sleep(35000);
-  return { sleptMs: Date.now() - t0 };
-})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
-'@
-    try { $r = Invoke-ChromeAsync $long; Publish-Note notice 'Probe 11 (35 s script, default timeout)' $(if ($null -eq $r) { 'null result' } else { "$r" }) }
-    catch { Publish-Note notice 'Probe 11 (35 s script, default timeout)' "exception: $($_.Exception.Message)" }
-    Invoke-RestMethod "$($script:session)/timeouts" -Method Post -Body (@{ script = 120000 } | ConvertTo-Json) -ContentType 'application/json' | Out-Null
-    try { $r = Invoke-ChromeAsync $long; Publish-Note notice 'Probe 12 (35 s script, script timeout 120 s)' $(if ($null -eq $r) { 'null result' } else { "$r" }) }
-    catch { Publish-Note notice 'Probe 12 (35 s script, script timeout 120 s)' "exception: $($_.Exception.Message)" }
-
-    # Step-by-step probes of the click and the page (each is its own small call; a failure is reported and the next one still runs).
-    $steps = [ordered]@{
-        'Probe 4 (icon style)' = @'
-const done = arguments[arguments.length - 1];
-const btn = document.getElementById("pb-security-button");
-done(JSON.stringify({ icon: getComputedStyle(btn.querySelector(".toolbarbutton-icon")).listStyleImage, label: btn.getAttribute("label"), disabled: btn.disabled }));
-'@
-        'Probe 5 (click and wait for the page)' = @'
-const done = arguments[arguments.length - 1];
-(async () => {
-  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
-  const before = gBrowser.tabs.length;
-  document.getElementById("pb-security-button").click();
-  const t0 = Date.now();
-  while (Date.now() - t0 < 8000 && gBrowser.selectedBrowser.currentURI.spec != "about:pbsecurity") await sleep(200);
-  return { uri: gBrowser.selectedBrowser.currentURI.spec, tabsBefore: before, tabsAfter: gBrowser.tabs.length, waitedMs: Date.now() - t0 };
-})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
-'@
-        'Probe 6 (page loaded)' = @'
-const done = arguments[arguments.length - 1];
-(async () => {
-  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
-  const t0 = Date.now(); let d = null;
-  while (Date.now() - t0 < 10000) { const x = gBrowser.selectedBrowser.contentDocument; if (x && x.body && x.body.dataset.level) { d = x; break; } await sleep(200); }
-  return { loaded: !!d, uri: gBrowser.selectedBrowser.currentURI.spec, system: d ? d.nodePrincipal.isSystemPrincipal : null, level: d ? d.body.dataset.level : null, rows: d ? d.querySelectorAll(".row").length : null };
-})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
-'@
-        'Probe 7 (screenshot)' = @'
-const done = arguments[arguments.length - 1];
-try {
-  const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
-  c.width = window.innerWidth; c.height = window.innerHeight;
-  c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
-  done(JSON.stringify({ chars: c.toDataURL("image/png").length, w: c.width, h: c.height }));
-} catch (e) { done(JSON.stringify({ error: String(e) })); }
-'@
+  const out = { defaultMinutes: Services.prefs.getDefaultBranch("").getIntPref("pb.sleep.minutes", -1) };
+  const loaded = async (tab, host) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < 25000) {
+      if (!tab.hasAttribute("busy") && !tab.hasAttribute("pending") && tab.linkedBrowser.currentURI.spec.includes(host)) return true;
+      await sleep(250);
     }
-    $steps['Probe 8 (button command state)'] = @'
-const done = arguments[arguments.length - 1];
-const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
-const b = document.getElementById("pb-security-button");
-done(JSON.stringify({
-  commands: PbSecurity.commands || 0, commandError: PbSecurity.commandError || "",
-  contract: Components.manager.QueryInterface(Ci.nsIComponentRegistrar).isContractIDRegistered("@mozilla.org/network/protocol/about;1?what=pbsecurity"),
-  tag: b.tagName, cls: b.className, hasOnCommandAttr: b.hasAttribute("oncommand"), type: b.getAttribute("type"),
-}));
-'@
-    $steps['Probe 9 (open the page directly)'] = @'
-const done = arguments[arguments.length - 1];
-(async () => {
-  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
-  const t = gBrowser.addTrustedTab("about:pbsecurity");
-  gBrowser.selectedTab = t;
-  const t0 = Date.now();
-  while (Date.now() - t0 < 10000 && gBrowser.selectedBrowser.currentURI.spec != "about:pbsecurity") await sleep(200);
-  await sleep(1500);
-  const b = gBrowser.selectedBrowser, d = b.contentDocument;
-  return {
-    uri: b.currentURI.spec, documentURI: d && d.documentURI, ready: d && d.readyState, title: d && d.title,
-    bodyLevel: d && d.body && d.body.dataset.level, system: d && d.nodePrincipal.isSystemPrincipal,
-    console: Services.console.getMessageArray().map(m => m.message).filter(m => /pbsecurity|PbSecurity|about:pb|NS_ERROR|chrome:\/\/browser\/content\/pb/i.test(m)).slice(-6).map(m => m.slice(0, 300)),
+    return false;
   };
-})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
+  const selected = gBrowser.selectedTab;
+  const idle = gBrowser.addTrustedTab("https://example.com/", { inBackground: true });
+  const pinned = gBrowser.addTrustedTab("https://example.org/", { inBackground: true });
+  const recent = gBrowser.addTrustedTab("https://example.net/", { inBackground: true });
+  gBrowser.pinTab(pinned);
+  out.loaded = [await loaded(idle, "example.com"), await loaded(pinned, "example.org"), await loaded(recent, "example.net")];
+  const old = Date.now() - 60 * 60 * 1000;
+  idle.updateLastAccessed(old);
+  pinned.updateLastAccessed(old);
+  const r = await PbSleep.sweep({ minInactiveMs: 10 * 60 * 1000 });
+  out.sweep = r;
+  out.idleAsleep = idle.hasAttribute("pending") && !idle.linkedBrowser.isConnected;
+  out.pinnedAsleep = pinned.hasAttribute("pending");
+  out.recentAsleep = recent.hasAttribute("pending");
+  out.selectedAsleep = selected.hasAttribute("pending");
+  out.error = PbSleep.lastError;
+  gBrowser.selectedTab = idle;
+  out.backAfterSelect = await loaded(idle, "example.com");
+  out.idleUri = idle.linkedBrowser.currentURI.spec;
+  for (const t of [idle, pinned, recent]) gBrowser.removeTab(t);
+  return out;
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e), stack: String(e.stack).slice(0, 300) })));
 '@
-    $steps['Probe 10 (why the level is what it is)'] = @'
-const done = arguments[arguments.length - 1];
-const d = gBrowser.selectedBrowser.contentDocument;
-const keys = ["privacy.trackingprotection.enabled", "privacy.trackingprotection.socialtracking.enabled", "privacy.trackingprotection.emailtracking.enabled",
-  "privacy.annotate_channels.strict_list.enabled", "network.http.referer.disallowCrossSiteRelaxingDefault.top_navigation",
-  "privacy.query_stripping.enabled", "privacy.query_stripping.enabled.pbmode", "privacy.fingerprintingProtection",
-  "dom.security.https_only_mode", "privacy.globalprivacycontrol.enabled", "privacy.resistFingerprinting",
-  "media.peerconnection.enabled", "network.http.referer.XOriginTrimmingPolicy", "geo.enabled", "browser.contentblocking.category"];
-done(JSON.stringify({
-  level: d.body.dataset.level, on: d.body.dataset.on, total: d.body.dataset.total, verdict: d.getElementById("verdict").textContent,
-  userSet: keys.filter(k => Services.prefs.prefHasUserValue(k)),
-}));
-'@
-    foreach ($name in $steps.Keys) {
-        try { Publish-Note notice $name "$(Invoke-ChromeAsync $steps[$name])" }
-        catch { Publish-Note warning $name "failed: $($_.Exception.Message)" }
-    }
+    if (-not $slp) { throw 'sleeping tabs script returned nothing' }
+    $slp = $slp | ConvertFrom-Json
+    if ($slp.error) { throw "sleeping tabs script failed: $($slp.error) $($slp.stack)" }
+    $results += "sleeping tabs: $($slp | ConvertTo-Json -Compress -Depth 4)"
+    if ($slp.defaultMinutes -ne 20) { throw "pb.sleep.minutes default is $($slp.defaultMinutes), expected 20" }
+    if (($slp.loaded | Where-Object { -not $_ }).Count) { throw "test tabs did not finish loading: $($slp.loaded -join ',')" }
+    if (-not $slp.idleAsleep) { throw "an idle background tab was not unloaded: $($slp | ConvertTo-Json -Compress -Depth 4)" }
+    if ($slp.pinnedAsleep) { throw 'a pinned tab was unloaded' }
+    if ($slp.recentAsleep) { throw 'a recently used tab was unloaded' }
+    if ($slp.selectedAsleep) { throw 'the selected tab was unloaded' }
+    if ($slp.sweep.slept -ne 1) { throw "expected exactly 1 tab to sleep, sweep says $($slp.sweep | ConvertTo-Json -Compress)" }
+    if (-not $slp.backAfterSelect) { throw "the unloaded tab did not come back when selected (uri: $($slp.idleUri))" }
 
     # Security center: toolbar button, about:pbsecurity (privileged page), level switch against real prefs, "forget everything" on a real cookie and history entry.
     $scRaw = Invoke-ChromeAsync @'

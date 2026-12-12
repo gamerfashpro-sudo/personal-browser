@@ -1,0 +1,45 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index 7dc1fb80..a9f60388 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -3637,6 +3637,8 @@ pref("intl.locale.requested", "ru");
+ 
+ // personal-browser: visual style (glass, graphite, paper, blueprint, candy, contrast) and vertical tabs.
+ pref("pb.ui.style", "graphite");
++// Minutes of not using a tab before it is unloaded from memory (0 = never). See PbSleep.sys.mjs.
++pref("pb.sleep.minutes", 20);
+ pref("sidebar.revamp", true);
+ pref("sidebar.verticalTabs", true);
+ // personal-browser: the drag-to-pin promo card shows the Firefox mascot, so it is switched off.
+diff --git a/browser/components/BrowserGlue.sys.mjs b/browser/components/BrowserGlue.sys.mjs
+index 059e05a6..050194bd 100644
+--- a/browser/components/BrowserGlue.sys.mjs
++++ b/browser/components/BrowserGlue.sys.mjs
+@@ -1070,6 +1070,15 @@ BrowserGlue.prototype = {
+           ).PbSecurity.addButton();
+         },
+       },
++      // personal-browser: unloads tabs that were not used for a while (docs/12-son-vkladok.md).
++      {
++        name: "PbSleep.init",
++        task: () => {
++          ChromeUtils.importESModule(
++            "resource:///modules/PbSleep.sys.mjs"
++          ).PbSleep.init();
++        },
++      },
+       {
+         name: "PbUpdater.init",
+         task: () => {
+diff --git a/browser/modules/moz.build b/browser/modules/moz.build
+index ef068cee..ddbdcf00 100644
+--- a/browser/modules/moz.build
++++ b/browser/modules/moz.build
+@@ -132,6 +132,7 @@ EXTRA_JS_MODULES += [
+     "PartnerLinkAttribution.sys.mjs",
+     "PbBrand.sys.mjs",
+     "PbSecurity.sys.mjs",
++    "PbSleep.sys.mjs",
+     "PbUpdater.sys.mjs",
+     "PermissionPromptTargeting.sys.mjs",
+     "PermissionUI.sys.mjs",

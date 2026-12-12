@@ -1,4 +1,4 @@
-# Memory comparison: official Firefox vs our portable build (as shipped) vs our build without extensions.
+# Memory comparison: official Firefox vs our portable build (as shipped, with uBlock Origin Lite) vs variants of it (no extension, process settings, sleeping tabs).
 # Every case starts a fresh profile, warms it up once (first run installs extensions and opens their welcome tabs),
 # closes the browser, then starts it again with N identical local pages (one site per tab) and samples memory twice.
 # The metric is the sum of "Working Set - Private" over all processes of the browser (what Task Manager shows as memory).
@@ -29,33 +29,16 @@ function New-Variant([string]$name, [string[]]$keepIds) {
     [IO.File]::WriteAllText($path, ($pol | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
     return (Resolve-Path (Join-Path $dir 'firefox.exe')).Path
 }
-# uBlock Origin Lite: its id comes from the add-on site (not copied from memory)
-function New-AmoVariant([string]$name, [string]$slug) {
-    $info = Invoke-RestMethod "https://addons.mozilla.org/api/v5/addons/addon/$slug/"
-    if (-not $info.guid) { Publish-Note error 'Memory' "no guid for $slug"; exit 1 }
-    $exe = New-Variant $name @()
-    $dir = Split-Path $exe -Parent
-    $path = Join-Path $dir 'distribution\policies.json'
-    $pol = Get-Content $path -Raw | ConvertFrom-Json -Depth 30
-    $entry = [pscustomobject]@{ installation_mode = 'normal_installed'; install_url = "https://addons.mozilla.org/firefox/downloads/latest/$slug/latest.xpi"; default_area = 'navbar' }
-    $pol.policies | Add-Member -NotePropertyName ExtensionSettings -NotePropertyValue ([pscustomobject]@{ ($info.guid) = $entry })
-    [IO.File]::WriteAllText($path, ($pol | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
-    Publish-Note notice 'Memory' "$slug guid=$($info.guid) version=$($info.current_version.version)"
-    return $exe
-}
-$ubo = 'uBlock0@raymondhill.net'; $dark = 'addon@darkreader.org'
-$bw = '{446900e4-71c2-419f-a6a7-df9c091e268b}'; $gf = '{506e023c-7f2b-40a3-8066-bc5deb40aebe}'
-
 # expect = number of .xpi files in the profile once everything is installed (extensions + the Russian language pack)
+# prefs = extra lines for the profile's user.js; extra = seconds to wait after the pages loaded (sleeping tabs need time)
+$ours = (Resolve-Path (Join-Path $OursApp 'firefox.exe')).Path
 $cases = @(
-    @{ label = 'stock';            exe = (Resolve-Path $StockExe).Path;                              expect = 0 },
-    @{ label = 'ours-noext';       exe = (New-Variant 'v-noext' @());                                 expect = 0 },
-    @{ label = 'ours-ublock';      exe = (New-Variant 'v-ublock' @($ubo));                            expect = 2 },
-    @{ label = 'ours-darkreader';  exe = (New-Variant 'v-dark' @($dark));                             expect = 2 },
-    @{ label = 'ours-bitwarden';   exe = (New-Variant 'v-bw' @($bw));                                 expect = 2 },
-    @{ label = 'ours-gesturefy';   exe = (New-Variant 'v-gf' @($gf));                                 expect = 2 },
-    @{ label = 'ours-ubolite';     exe = (New-AmoVariant 'v-ubolite' 'ublock-origin-lite');           expect = 2 },
-    @{ label = 'ours';             exe = (Resolve-Path (Join-Path $OursApp 'firefox.exe')).Path;      expect = 5 }
+    @{ label = 'stock';           exe = $StockExe;                                 expect = 0 },
+    @{ label = 'ours-noext';      exe = (New-Variant 'v-noext' @());               expect = 0 },
+    @{ label = 'ours';            exe = $ours;                                     expect = 2 },
+    @{ label = 'ours-prelaunch1'; exe = $ours; expect = 2; prefs = @('user_pref("dom.ipc.processPrelaunch.fission.number", 1);') },
+    @{ label = 'ours-prelaunch0'; exe = $ours; expect = 2; prefs = @('user_pref("dom.ipc.processPrelaunch.enabled", false);') },
+    @{ label = 'ours-sleep';      exe = $ours; expect = 2; extra = 150; prefs = @('user_pref("pb.sleep.minutes", 1);', 'user_pref("pb.sleep.checkSeconds", 20);') }
 )
 # MEM_LABELS (comma separated) limits the run to some of the cases
 if ($env:MEM_LABELS) { $wanted = $env:MEM_LABELS -split ','; $cases = @($cases | Where-Object { $wanted -contains $_.label }) }
@@ -126,6 +109,7 @@ try {
             Stop-Browsers
             $prof = Join-Path $Work "prof-$($case.label)-$rep"
             New-Profile $prof
+            if ($case.prefs) { Add-Content (Join-Path $prof 'user.js') $case.prefs -Encoding ascii }
             # warm-up: first start (extensions install, welcome tabs), then close
             $null = Start-Process $case.exe -ArgumentList @('-no-remote', '-profile', $prof, 'about:blank') -PassThru
             $extCount = 0
@@ -143,6 +127,7 @@ try {
                 $deadline = (Get-Date).AddSeconds(120)
                 do { Start-Sleep -Seconds 2; $seen = @(Get-Content $hits | Sort-Object -Unique); $loaded = $seen.Count } while ($loaded -lt $tabs -and (Get-Date) -lt $deadline)
                 Start-Sleep -Seconds $SettleSeconds
+                if ($case.extra) { Start-Sleep -Seconds $case.extra }
                 $s1 = Get-Sample $case.exe
                 Start-Sleep -Seconds $SettleSeconds
                 $s2 = Get-Sample $case.exe
