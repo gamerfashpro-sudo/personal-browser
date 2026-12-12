@@ -354,6 +354,33 @@ try {
 } catch (e) { done(JSON.stringify({ error: String(e) })); }
 '@
     }
+    $steps['Probe 8 (button command state)'] = @'
+const done = arguments[arguments.length - 1];
+const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
+const b = document.getElementById("pb-security-button");
+done(JSON.stringify({
+  commands: PbSecurity.commands || 0, commandError: PbSecurity.commandError || "",
+  contract: Components.manager.QueryInterface(Ci.nsIComponentRegistrar).isContractIDRegistered("@mozilla.org/network/protocol/about;1?what=pbsecurity"),
+  tag: b.tagName, cls: b.className, hasOnCommandAttr: b.hasAttribute("oncommand"), type: b.getAttribute("type"),
+}));
+'@
+    $steps['Probe 9 (open the page directly)'] = @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const t = gBrowser.addTrustedTab("about:pbsecurity");
+  gBrowser.selectedTab = t;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 10000 && gBrowser.selectedBrowser.currentURI.spec != "about:pbsecurity") await sleep(200);
+  await sleep(1500);
+  const b = gBrowser.selectedBrowser, d = b.contentDocument;
+  return {
+    uri: b.currentURI.spec, documentURI: d && d.documentURI, ready: d && d.readyState, title: d && d.title,
+    bodyLevel: d && d.body && d.body.dataset.level, system: d && d.nodePrincipal.isSystemPrincipal,
+    console: Services.console.getMessageArray().map(m => m.message).filter(m => /pbsecurity|PbSecurity|about:pb|NS_ERROR|chrome:\/\/browser\/content\/pb/i.test(m)).slice(-6).map(m => m.slice(0, 300)),
+  };
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
+'@
     foreach ($name in $steps.Keys) {
         try { Publish-Note notice $name "$(Invoke-ChromeAsync $steps[$name])" }
         catch { Publish-Note warning $name "failed: $($_.Exception.Message)" }
