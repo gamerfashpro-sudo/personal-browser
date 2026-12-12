@@ -29,6 +29,20 @@ function New-Variant([string]$name, [string[]]$keepIds) {
     [IO.File]::WriteAllText($path, ($pol | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
     return (Resolve-Path (Join-Path $dir 'firefox.exe')).Path
 }
+# uBlock Origin Lite: its id comes from the add-on site (not copied from memory)
+function New-AmoVariant([string]$name, [string]$slug) {
+    $info = Invoke-RestMethod "https://addons.mozilla.org/api/v5/addons/addon/$slug/"
+    if (-not $info.guid) { Publish-Note error 'Memory' "no guid for $slug"; exit 1 }
+    $exe = New-Variant $name @()
+    $dir = Split-Path $exe -Parent
+    $path = Join-Path $dir 'distribution\policies.json'
+    $pol = Get-Content $path -Raw | ConvertFrom-Json -Depth 30
+    $entry = [pscustomobject]@{ installation_mode = 'normal_installed'; install_url = "https://addons.mozilla.org/firefox/downloads/latest/$slug/latest.xpi"; default_area = 'navbar' }
+    $pol.policies | Add-Member -NotePropertyName ExtensionSettings -NotePropertyValue ([pscustomobject]@{ ($info.guid) = $entry })
+    [IO.File]::WriteAllText($path, ($pol | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
+    Publish-Note notice 'Memory' "$slug guid=$($info.guid) version=$($info.current_version.version)"
+    return $exe
+}
 $ubo = 'uBlock0@raymondhill.net'; $dark = 'addon@darkreader.org'
 $bw = '{446900e4-71c2-419f-a6a7-df9c091e268b}'; $gf = '{506e023c-7f2b-40a3-8066-bc5deb40aebe}'
 
@@ -40,8 +54,12 @@ $cases = @(
     @{ label = 'ours-darkreader';  exe = (New-Variant 'v-dark' @($dark));                             expect = 2 },
     @{ label = 'ours-bitwarden';   exe = (New-Variant 'v-bw' @($bw));                                 expect = 2 },
     @{ label = 'ours-gesturefy';   exe = (New-Variant 'v-gf' @($gf));                                 expect = 2 },
+    @{ label = 'ours-ubolite';     exe = (New-AmoVariant 'v-ubolite' 'ublock-origin-lite');           expect = 2 },
     @{ label = 'ours';             exe = (Resolve-Path (Join-Path $OursApp 'firefox.exe')).Path;      expect = 5 }
 )
+# MEM_LABELS (comma separated) limits the run to some of the cases
+if ($env:MEM_LABELS) { $wanted = $env:MEM_LABELS -split ','; $cases = @($cases | Where-Object { $wanted -contains $_.label }) }
+
 
 function Stop-Browsers { Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3 }
 

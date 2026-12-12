@@ -76,6 +76,8 @@ jobs:
           Publish-Note notice 'Stock' "official Firefox $sv (ru), SHA-512 verified"
 
       - name: Measure
+        env:
+          MEM_LABELS: stock,ours-noext,ours-ubolite
         run: ./scripts/ci/measure-memory.ps1 -StockExe $env:STOCK_EXE -OursApp $env:OURS_APP -Work "$env:RUNNER_TEMP\mem" -Out out
 
       - name: Publish result to the ci-memory branch

@@ -309,8 +309,26 @@ const done = arguments[arguments.length - 1];
   out.button = !!btn;
   if (!btn) return out;
   out.buttonIcon = getComputedStyle(btn.querySelector(".toolbarbutton-icon")).listStyleImage;
+  const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
   btn.click();
-  out.opened = !!(await waitFor(() => gBrowser.selectedBrowser.currentURI.spec == "about:pbsecurity"));
+  out.buttonOpened = !!(await waitFor(() => gBrowser.selectedBrowser.currentURI.spec == "about:pbsecurity", 8000));
+  if (!out.buttonOpened) {
+    // Separate the two possible causes: the button command, or the page registration.
+    out.diag = {
+      registered: PbSecurity._registered,
+      contract: Components.manager.QueryInterface(Ci.nsIComponentRegistrar).isContractIDRegistered("@mozilla.org/network/protocol/about;1?what=pbsecurity"),
+      commands: PbSecurity.commands || 0,
+      commandError: PbSecurity.commandError || "",
+      tabs: gBrowser.tabs.map(t => t.linkedBrowser.currentURI.spec).slice(0, 8),
+      console: Services.console.getMessageArray().map(m => m.message).filter(m => /pbsecurity|PbSecurity|about:pb/i.test(m)).slice(-6).map(m => m.slice(0, 220)),
+    };
+    const t = gBrowser.addTrustedTab("about:pbsecurity");
+    gBrowser.selectedTab = t;
+    out.opened = !!(await waitFor(() => gBrowser.selectedBrowser.currentURI.spec == "about:pbsecurity", 10000));
+    out.diag.afterDirect = { uri: gBrowser.selectedBrowser.currentURI.spec, console: Services.console.getMessageArray().map(m => m.message).filter(m => /pbsecurity|PbSecurity|about:pb/i.test(m)).slice(-4).map(m => m.slice(0, 220)) };
+  } else {
+    out.opened = true;
+  }
   if (!out.opened) { out.url = gBrowser.selectedBrowser.currentURI.spec; return out; }
   const doc = await waitFor(() => { const d = gBrowser.selectedBrowser.contentDocument; return d && d.body && d.body.dataset.level && d; });
   out.loaded = !!doc;
@@ -386,7 +404,8 @@ const done = arguments[arguments.length - 1];
     $results += "security center initial: level=$($sc.initial.level) on=$($sc.initial.on)/$($sc.initial.total) rows=$($sc.initial.rows) off=[$($sc.initial.offRows -join '; ')] extensions='$($sc.initial.extensions)'"
     $results += "security center forget: before cookies=$($sc.before.cookies) history=$($sc.before.history) (cookie result $($sc.before.cookieResult)); confirm='$($sc.confirmText)'; after state=$($sc.forget.state) cookies=$($sc.forget.cookies) history=$($sc.forget.history) text='$($sc.forget.text)'"
     if (-not $sc.button) { throw 'security center button is missing from the toolbar' }
-    if (-not $sc.opened) { throw "clicking the button did not open about:pbsecurity (tab is '$($sc.url)')" }
+    if ($sc.diag) { $results += "security center diagnostics (button did not open the page): $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
+    if (-not $sc.opened) { throw "about:pbsecurity did not open, neither by the button nor directly (tab is '$($sc.url)'); diagnostics: $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
     if (-not $sc.loaded) { throw "about:pbsecurity did not render: $($sc.html)" }
     if (-not $sc.system) { throw 'about:pbsecurity is not a privileged (chrome) page' }
     if ($sc.initial.level -ne 'strict') { throw "default protection level is '$($sc.initial.level)', expected strict" }
@@ -403,6 +422,7 @@ const done = arguments[arguments.length - 1];
     if ($sc.before.cookies -ne 1 -or -not $sc.before.history) { throw "forget test could not prepare data: cookies=$($sc.before.cookies) history=$($sc.before.history)" }
     if ($sc.forget.state -ne 'done') { throw "forget everything did not finish: $($sc.forget.state) $($sc.forget.text)" }
     if ($sc.forget.cookies -ne 0 -or $sc.forget.history) { throw "forget everything left data behind: cookies=$($sc.forget.cookies) history=$($sc.forget.history)" }
+    if (-not $sc.buttonOpened) { throw "the toolbar button did not open about:pbsecurity (the page itself works when opened directly); diagnostics: $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
 
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];

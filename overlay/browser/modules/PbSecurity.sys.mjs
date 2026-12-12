@@ -70,7 +70,13 @@ export const PbSecurity = {
         label: "Центр безопасности",
         tooltiptext: "Центр безопасности",
         onCommand(event) {
-          event.target.ownerGlobal.openTrustedLinkIn(ABOUT, "tab");
+          PbSecurity.commands = (PbSecurity.commands || 0) + 1;
+          try {
+            event.target.ownerGlobal.openTrustedLinkIn(ABOUT, "tab");
+          } catch (e) {
+            PbSecurity.commandError = String(e);
+            console.error("PbSecurity: cannot open the page", e);
+          }
         },
       });
     } catch (e) {
