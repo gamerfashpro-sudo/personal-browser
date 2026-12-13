@@ -1,0 +1,89 @@
+{
+  "A_graceful": {
+    "first": "firefox-view-button,alltabs-button,reset-pbm-toolbar-button,unified-extensions-button,urlbar-container,vertical-spacer,forward-button,back-button,uboliteredux_raymondhill_net-browser-action,pb-security-button",
+    "changedTo": "pb-security-button,firefox-view-button,alltabs-button,reset-pbm-toolbar-button,unified-extensions-button,urlbar-container,vertical-spacer,forward-button,back-button,uboliteredux_raymondhill_net-browser-action",
+    "removed": "unified-extensions-button",
+    "afterRestart": "pb-security-button,firefox-view-button,alltabs-button,reset-pbm-toolbar-button,unified-extensions-button,urlbar-container,vertical-spacer,forward-button,back-button,uboliteredux_raymondhill_net-browser-action,sidebar-button",
+    "kept": false,
+    "profile": "D:\\a\\_temp\\repro\\profA"
+  },
+  "A_hardkill": {
+    "changedTo": "pb-security-button,firefox-view-button,alltabs-button,reset-pbm-toolbar-button,unified-extensions-button,urlbar-container,vertical-spacer,forward-button,back-button,uboliteredux_raymondhill_net-browser-action,sidebar-button",
+    "afterRestart": "pb-security-button,firefox-view-button,alltabs-button,reset-pbm-toolbar-button,unified-extensions-button,urlbar-container,vertical-spacer,forward-button,back-button,uboliteredux_raymondhill_net-browser-action,sidebar-button",
+    "kept": true
+  },
+  "B_default": {
+    "found": true,
+    "scope": 2,
+    "active": false,
+    "userDisabled": true,
+    "canUninstall": false,
+    "signedState": 2,
+    "scopesPref": 31,
+    "autoDisable": 15
+  },
+  "B_scopes5": {
+    "found": false,
+    "scopesPref": 5
+  },
+  "C_ours": {
+    "prefs": {
+      "browser.chrome.site_icons": true,
+      "browser.chrome.favicons": "unset",
+      "places.history.enabled": true,
+      "privacy.resistFingerprinting": false,
+      "privacy.trackingprotection.enabled": false,
+      "privacy.history.custom": false,
+      "privacy.sanitize.sanitizeOnShutdown": false,
+      "browser.contentblocking.category": "custom",
+      "network.cookie.cookieBehavior": 5,
+      "privacy.firstparty.isolate": false
+    },
+    "http://127.0.0.1:18090/": {
+      "tabImage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAA",
+      "stored": "http://127.0.0.1:18090/i.png"
+    },
+    "http://127.0.0.1:18090/plain": {
+      "tabImage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAA",
+      "stored": "http://127.0.0.1:18090/favicon.ico"
+    },
+    "https://github.com/": {
+      "tabImage": "moz-remote-image://?url=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2C",
+      "stored": "https://github.githubassets.com/assets/apple-touch-icon-180x"
+    },
+    "https://ru.wikipedia.org/": {
+      "tabImage": "data:image/x-icon;base64,AAABAAMAAAAAAAEAIADnBAAANgAAAAAAAAA",
+      "stored": "https://ru.wikipedia.org/static/apple-touch/wikipedia.png"
+    }
+  },
+  "C_stock": {
+    "prefs": {
+      "browser.chrome.site_icons": true,
+      "browser.chrome.favicons": "unset",
+      "places.history.enabled": true,
+      "privacy.resistFingerprinting": false,
+      "privacy.trackingprotection.enabled": false,
+      "privacy.history.custom": false,
+      "privacy.sanitize.sanitizeOnShutdown": false,
+      "browser.contentblocking.category": "custom",
+      "network.cookie.cookieBehavior": 5,
+      "privacy.firstparty.isolate": false
+    },
+    "http://127.0.0.1:18090/": {
+      "tabImage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAA",
+      "stored": "http://127.0.0.1:18090/i.png"
+    },
+    "http://127.0.0.1:18090/plain": {
+      "tabImage": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAA",
+      "stored": "http://127.0.0.1:18090/favicon.ico"
+    },
+    "https://github.com/": {
+      "tabImage": "moz-remote-image://?url=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2C",
+      "stored": "https://github.githubassets.com/favicons/favicon.svg"
+    },
+    "https://ru.wikipedia.org/": {
+      "tabImage": "data:image/x-icon;base64,AAABAAMAAAAAAAEAIADnBAAANgAAAAAAAAA",
+      "stored": "https://ru.wikipedia.org/static/apple-touch/wikipedia.png"
+    }
+  }
+}
