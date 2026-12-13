@@ -1,0 +1,70 @@
+# Diagnostics on a finished build (see scripts/ci/repro-check.ps1). Reads the build run id from scripts/ci/repro-run-id.txt.
+name: Diagnose a finished build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [stage-3]
+    paths:
+      - '.github/workflows/repro.yml'
+      - 'scripts/ci/repro-run-id.txt'
+      - 'scripts/ci/repro-check.ps1'
+      - 'scripts/ci/icon-server.py'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: repro-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repro:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the portable build of an earlier run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          . ./scripts/ci/common.ps1
+          $id = (Get-Content scripts/ci/repro-run-id.txt -Raw).Trim()
+          if ($id -notmatch '^\d+$') { Publish-Note error 'Run id' "not a number: '$id'"; exit 1 }
+          gh run download $id -n build-output -D dl
+          if ($LASTEXITCODE -ne 0) { Publish-Note error 'Download' "no build-output for run $id (expired?)"; exit 1 }
+          $zip = Get-ChildItem dl -Filter '*-portable.zip' | Select-Object -First 1
+          Expand-Archive $zip.FullName pb
+          $app = (Resolve-Path 'pb\PersonalBrowser\app').Path
+          $version = (Select-String -Path "$app\application.ini" -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
+          "APP=$app" >> $env:GITHUB_ENV
+          "VERSION=$version" >> $env:GITHUB_ENV
+          Publish-Note notice 'Build under diagnosis' "run $id, $($zip.Name)"
+
+      - name: Get the official Firefox of the same version (control)
+        run: |
+          . ./scripts/ci/common.ps1
+          $v = "$($env:VERSION)esr"
+          $base = "https://archive.mozilla.org/pub/firefox/releases/$v"
+          $file = "Firefox Setup $v.exe"
+          $setup = Join-Path $env:RUNNER_TEMP 'stock-setup.exe'
+          Invoke-WebRequest "$base/win64/ru/$($file.Replace(' ', '%20'))" -OutFile $setup
+          $sums = (Invoke-WebRequest "$base/SHA512SUMS").Content -split "`n"
+          $line = $sums | Where-Object { $_ -match [regex]::Escape("win64/ru/$file") } | Select-Object -First 1
+          $want = ($line -split '\s+')[0].ToLower()
+          if ($want -ne (Get-FileHash $setup -Algorithm SHA512).Hash.ToLower()) { Publish-Note error 'Stock' 'checksum mismatch'; exit 1 }
+          $dir = Join-Path $env:RUNNER_TEMP 'stock'
+          Start-Process $setup -ArgumentList '/S', "/InstallDirectoryPath=$dir", '/TaskbarShortcut=false', '/DesktopShortcut=false', '/StartMenuShortcut=false', '/MaintenanceService=false' -Wait | Out-Null
+          if (-not (Test-Path "$dir\firefox.exe")) { Publish-Note error 'Stock' 'install failed'; exit 1 }
+          "STOCK_EXE=$dir\firefox.exe" >> $env:GITHUB_ENV
+
+      - name: Diagnose
+        run: |
+          . ./scripts/ci/common.ps1
+          ./scripts/ci/repro-check.ps1 -Binary "$env:APP\firefox.exe" -StockBinary $env:STOCK_EXE
