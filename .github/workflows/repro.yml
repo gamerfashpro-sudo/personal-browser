@@ -12,7 +12,7 @@ on:
       - 'scripts/ci/icon-server.py'
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -68,3 +68,22 @@ jobs:
         run: |
           . ./scripts/ci/common.ps1
           ./scripts/ci/repro-check.ps1 -Binary "$env:APP\firefox.exe" -StockBinary $env:STOCK_EXE
+
+      - name: Publish pictures to the ci-repro branch
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          $pngs = Get-ChildItem out -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $pngs) { Write-Host 'no pictures'; exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'results'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item $pngs.FullName $dir
+          Copy-Item out/repro.json $dir -ErrorAction SilentlyContinue
+          git -C $dir init -q -b ci-repro
+          git -C $dir config user.name 'ci'
+          git -C $dir config user.email 'ci@users.noreply.github.com'
+          git -C $dir add -A
+          git -C $dir commit -q -m "Diagnostics of run $env:GITHUB_RUN_ID"
+          git -C $dir push --force "https://x-access-token:$($env:TOKEN)@github.com/$($env:REPO).git" ci-repro

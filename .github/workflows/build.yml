@@ -17,6 +17,10 @@ on:
       - '.github/workflows/check.yml'
       - 'scripts/ci/check-run-id.txt'
       - 'scripts/ci/webdriver-check.ps1'
+      - '.github/workflows/repro.yml'
+      - 'scripts/ci/repro-check.ps1'
+      - 'scripts/ci/repro-run-id.txt'
+      - 'scripts/ci/icon-server.py'
 
 permissions:
   contents: read

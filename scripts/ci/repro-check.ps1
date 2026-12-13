@@ -5,7 +5,8 @@
 param(
     [Parameter(Mandatory)][string]$Binary,
     [string]$StockBinary = '',
-    [string]$Work = "$env:RUNNER_TEMP\repro"
+    [string]$Work = "$env:RUNNER_TEMP\repro",
+    [string[]]$Sections = @('A', 'B', 'C')
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/common.ps1"
@@ -44,6 +45,7 @@ function Wait-Ready { Start-Sleep -Seconds 8 }
 $report = [ordered]@{}
 
 # ---------- A: toolbar layout ----------
+if ($Sections -contains 'A') {
 $profA = Join-Path $Work 'profA'; New-Item -ItemType Directory -Force $profA | Out-Null
 $readLayout = @'
 const done = arguments[arguments.length - 1];
@@ -84,8 +86,10 @@ try {
     $a2 = Invoke-ChromeAsync $readLayout | ConvertFrom-Json
     $report.A_hardkill = [ordered]@{ changedTo = ($m2.after -join ','); afterRestart = ($a2.navbar -join ','); kept = (($m2.after -join ',') -eq ($a2.navbar -join ',')) }
 } catch { $report.A_error = $_.Exception.Message } finally { Stop-Browser }
+}
 
 # ---------- B: extension registered in the registry ----------
+if ($Sections -contains 'B') {
 $xpi = Join-Path $Work 'sideload.xpi'
 try {
     Invoke-WebRequest 'https://addons.mozilla.org/firefox/downloads/latest/darkreader/latest.xpi' -OutFile $xpi -UserAgent 'Mozilla/5.0' -MaximumRedirection 5
@@ -102,23 +106,22 @@ const done = arguments[arguments.length - 1];
 })();
 '@
     $profB = Join-Path $Work 'profB'; New-Item -ItemType Directory -Force $profB | Out-Null
-    Start-Browser $Binary $profB; Wait-Ready
+    # geckodriver writes enabledScopes=5 and autoDisableScopes=0 as test prefs; use the real shipped values for the first run
+    Start-Browser $Binary $profB @{ 'extensions.enabledScopes' = 31; 'extensions.autoDisableScopes' = 15 }; Wait-Ready
     $report.B_default = Invoke-ChromeAsync $probe | ConvertFrom-Json
     Stop-Browser
     $profB2 = Join-Path $Work 'profB2'; New-Item -ItemType Directory -Force $profB2 | Out-Null
-    Start-Browser $Binary $profB2 @{ 'extensions.enabledScopes' = 5 }; Wait-Ready
+    Start-Browser $Binary $profB2 @{ 'extensions.enabledScopes' = 5; 'extensions.autoDisableScopes' = 15 }; Wait-Ready
     $report.B_scopes5 = Invoke-ChromeAsync $probe | ConvertFrom-Json
     Stop-Browser
     Remove-ItemProperty -Path $key -Name $id -ErrorAction SilentlyContinue
 } catch { $report.B_error = $_.Exception.Message } finally { Stop-Browser }
+}
 
-# ---------- C: site icons ----------
+# ---------- C: site icons and the start page ----------
+if ($Sections -contains 'C') {
 $srv = Start-Process python -ArgumentList (Join-Path $PSScriptRoot 'icon-server.py'), '18090' -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 2
-$iconProbe = @'
-const done = arguments[arguments.length - 1];
-const urls = JSON.parse(arguments[0]);
-'@
 function Test-Icons([string]$Exe, [string]$Label, [hashtable]$Prefs = @{}) {
     $prof = Join-Path $Work ("profC-" + $Label); New-Item -ItemType Directory -Force $prof | Out-Null
     try {
@@ -151,11 +154,24 @@ const done = arguments[arguments.length - 1];
 '@
         $r = Invoke-ChromeAsync $js | ConvertFrom-Json
         $report["C_$Label"] = $r
+        # visit a few sites several times so they become top sites, then look at the real start page
+        Invoke-RestMethod "$($script:session)/moz/context" -Method Post -Body (@{ context = 'content' } | ConvertTo-Json) -ContentType 'application/json' | Out-Null
+        foreach ($round in 1..3) {
+            foreach ($u in 'http://127.0.0.1:18090/', 'http://127.0.0.1:18090/plain', 'https://github.com/', 'https://ru.wikipedia.org/', 'https://addons.mozilla.org/ru/firefox/', 'https://example.org/') {
+                try { Invoke-RestMethod "$($script:session)/url" -Method Post -Body (@{ url = $u } | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 60 | Out-Null } catch {}
+            }
+        }
+        Invoke-RestMethod "$($script:session)/url" -Method Post -Body (@{ url = 'about:newtab' } | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 60 | Out-Null
+        Start-Sleep -Seconds 10
+        $png = (Invoke-RestMethod "$($script:session)/screenshot" -TimeoutSec 60).value
+        New-Item -ItemType Directory -Force out | Out-Null
+        [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\newtab-$Label.png"), [Convert]::FromBase64String($png))
     } catch { $report["C_${Label}_error"] = $_.Exception.Message } finally { Stop-Browser }
 }
 Test-Icons $Binary 'ours'
 if ($StockBinary) { Test-Icons $StockBinary 'stock' }
 Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
+}
 
 $json = $report | ConvertTo-Json -Depth 8
 New-Item -ItemType Directory -Force out | Out-Null
