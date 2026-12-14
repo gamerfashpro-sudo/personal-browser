@@ -1,0 +1,55 @@
+# Fast loop for the installer: takes the installer of an earlier "Build and release" run and runs the
+# install / update in place / uninstall sequence on it (about 5 minutes instead of a full build).
+# The build run id is read from scripts/ci/installer-run-id.txt.
+name: Check the installer
+
+on:
+  push:
+    branches: [stage-3]
+    paths:
+      - '.github/workflows/installer-test.yml'
+      - 'scripts/ci/installer-run-id.txt'
+      - 'scripts/ci/update-check.ps1'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: installer-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the installer of an earlier run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          . ./scripts/ci/common.ps1
+          $id = (Get-Content scripts/ci/installer-run-id.txt -Raw).Trim()
+          if ($id -notmatch '^\d+$') { Publish-Note error 'Run id' "not a number: '$id'"; exit 1 }
+          gh run download $id -n build-output -D dl
+          if ($LASTEXITCODE -ne 0) { Publish-Note error 'Download' "no build-output for run $id (expired after 3 days?)"; exit 1 }
+          $exe = Get-ChildItem dl -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $exe) { Publish-Note error 'Download' 'no installer in build-output'; exit 1 }
+          "INSTALLER=$($exe.FullName)" >> $env:GITHUB_ENV
+          Publish-Note notice 'Installer under check' "run $id, $($exe.Name)"
+
+      - name: Install, update in place, uninstall
+        run: |
+          . ./scripts/ci/common.ps1
+          $dir = Join-Path $env:RUNNER_TEMP 'installed'
+          $p = Start-Process $env:INSTALLER -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\firefox.exe")) { Publish-Note error 'Installer' "exit code $($p.ExitCode)"; exit 1 }
+          New-Item -ItemType Directory -Force "$env:APPDATA\PersonalBrowser\Profile" | Out-Null
+          ./scripts/ci/update-check.ps1 -Installer $env:INSTALLER -Dir $dir
+          if ($LASTEXITCODE -ne 0) { exit 1 }
