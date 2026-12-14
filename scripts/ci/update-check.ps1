@@ -31,6 +31,13 @@ function Show-State([string]$Title) {
     $lock = Test-Path "$profile\parent.lock"
     $roots = (Get-ChildItem "$env:APPDATA\PersonalBrowser" -Force -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', '
     Publish-Note notice $Title ("browser processes: $($procs.Count); parent.lock: $lock; in APPDATA\PersonalBrowser: $roots`n" + ($procs -join "`n"))
+    # Where is the browser really keeping its profile? Look for the lock files and ini files it writes.
+    $found = foreach ($root in @($env:APPDATA, $env:LOCALAPPDATA)) {
+        Get-ChildItem $root -Recurse -Force -Depth 5 -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -in 'parent.lock', 'prefs.js', 'profiles.ini', 'installs.ini', 'compatibility.ini' -and $_.FullName -notlike '*\Temp\*' } |
+            ForEach-Object { "$($_.FullName)  $($_.LastWriteTimeUtc.ToString('HH:mm:ss'))" }
+    }
+    Publish-Note notice "$Title (files)" (@($found) -join "`n")
 }
 
 'keep' | Set-Content "$profile\pb-marker.txt"
@@ -68,6 +75,9 @@ $manual = Wait-Browser 40
 $iniText = if (Test-Path "$env:APPDATA\PersonalBrowser\profiles.ini") { Get-Content "$env:APPDATA\PersonalBrowser\profiles.ini" -Raw } else { '(no profiles.ini)' }
 Show-State "Start without arguments: our profile in use = $manual"
 Publish-Note notice 'profiles.ini' $iniText
+foreach ($f in "$env:APPDATA\Mozilla\Firefox\profiles.ini", "$env:APPDATA\Mozilla\Firefox\installs.ini") {
+    if (Test-Path $f) { Publish-Note notice (Split-Path $f -Leaf) ("$f`n" + (Get-Content $f -Raw)) }
+}
 $foreignAfter = if (Test-Path $foreignIni) { (Get-Item $foreignIni).LastWriteTimeUtc.Ticks } else { 0 }
 Stop-Browsers
 Remove-Item Env:MOZ_HEADLESS
