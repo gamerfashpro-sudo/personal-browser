@@ -19,6 +19,7 @@ on:
       - 'scripts/ci/webdriver-check.ps1'
       - '.github/workflows/installer-test.yml'
       - 'scripts/ci/installer-run-id.txt'
+      - 'scripts/ci/update-check.ps1'
       - '.github/workflows/repro.yml'
       - 'scripts/ci/repro-check.ps1'
       - 'scripts/ci/repro-run-id.txt'

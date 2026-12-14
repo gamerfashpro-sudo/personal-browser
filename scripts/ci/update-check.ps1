@@ -40,6 +40,8 @@ function Show-State([string]$Title) {
     Publish-Note notice "$Title (files)" (@($found) -join "`n")
 }
 
+$iniLines = (Get-Content "$Dir\application.ini" | Where-Object { $_ -match '^(\[|Name=|Vendor=|Profile=|RemotingName=|Version=)' }) -join '; '
+Publish-Note notice 'Installed application.ini' "$iniLines; size $((Get-Item "$Dir\application.ini").Length); firefox.exe $((Get-Item "$Dir\firefox.exe").VersionInfo.FileVersion)"
 'keep' | Set-Content "$profile\pb-marker.txt"
 'old' | Set-Content "$Dir\stray-old.dll"
 New-Item -ItemType Directory -Force "$Dir\browser\stray-old" | Out-Null
