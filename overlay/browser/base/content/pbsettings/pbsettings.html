@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Personal Browser - settings (about:pbsettings). MIT (own file). -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src chrome:; object-src 'none'" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Настройки</title>
+    <link rel="stylesheet" href="chrome://browser/skin/pb/tokens.css" />
+    <link rel="stylesheet" href="chrome://browser/skin/pb/styles.css" />
+    <link rel="stylesheet" href="chrome://browser/content/pbsecurity/pbsecurity.css" />
+    <link rel="stylesheet" href="chrome://browser/content/pbsettings/pbsettings.css" />
+    <script src="chrome://browser/content/pbsecurity/pbsecurity-host.js"></script>
+    <script src="chrome://browser/content/pbsettings/pbsettings.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Настройки</h1>
+        <p id="summary" class="muted"></p>
+      </header>
+
+      <section aria-labelledby="style-title">
+        <h2 id="style-title">Оформление</h2>
+        <fieldset id="styles">
+          <legend class="visually-hidden">Стиль</legend>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="sleep-title" id="sleep">
+        <h2 id="sleep-title">Вкладки и память</h2>
+        <p class="muted">Вкладка, которой давно не пользовались, выгружается из памяти. Она остаётся в списке и загружается заново, когда вы её открываете.</p>
+        <label class="trow"><span class="trow-text"><span class="row-title">Выгружать неиспользуемые вкладки</span><span class="row-why">Освобождает оперативную память.</span></span><input id="sleep-on" type="checkbox" /></label>
+        <label class="trow"><span class="trow-text"><span class="row-title">Через сколько минут без использования</span><span class="row-why" id="sleep-hint"></span></span><select id="sleep-minutes"></select></label>
+        <label class="trow"><span class="trow-text"><span class="row-title">Выгружать и закреплённые вкладки</span><span class="row-why">Если выключено, закреплённые вкладки всегда остаются загруженными.</span></span><input id="sleep-pinned" type="checkbox" /></label>
+        <p class="muted note">Выбранная вкладка, вкладки со звуком, видео и видеозвонками не выгружаются никогда. Страницы с несохранёнными данными в формах браузер тоже не трогает.</p>
+      </section>
+
+      <section aria-labelledby="update-title" id="updates">
+        <h2 id="update-title">Обновления</h2>
+        <p id="update-line"></p>
+        <div class="actions">
+          <button id="update-check" type="button">Проверить сейчас</button>
+          <button id="update-apply" type="button" hidden>Установить сейчас</button>
+        </div>
+        <p id="update-status" role="status" aria-live="polite" class="muted"></p>
+        <label class="trow"><span class="trow-text"><span class="row-title">Проверять новые версии</span><span class="row-why">Раз в сутки по списку релизов на GitHub.</span></span><input id="update-enabled" type="checkbox" /></label>
+        <label class="trow"><span class="trow-text"><span class="row-title">Скачивать обновления сами</span><span class="row-why">Файл проверяется по контрольной сумме из того же релиза.</span></span><input id="update-auto" type="checkbox" /></label>
+        <label class="trow"><span class="trow-text"><span class="row-title">Устанавливать при закрытии браузера</span><span class="row-why">Если не нажали «Установить сейчас». Вкладки, пароли и настройки сохраняются.</span></span><input id="update-quit" type="checkbox" /></label>
+      </section>
+
+      <section aria-labelledby="more-title">
+        <h2 id="more-title">Защита и приватность</h2>
+        <p id="security-line"></p>
+        <div class="actions">
+          <button id="open-security" type="button">Открыть центр безопасности</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="other-title">
+        <h2 id="other-title">Остальное</h2>
+        <div class="actions">
+          <button id="open-extensions" type="button">Расширения</button>
+          <button id="open-advanced" type="button">Расширенные настройки</button>
+        </div>
+        <p class="muted note">В расширенных настройках остались язык, поиск, загрузки, главная страница и другие параметры, которых ещё нет на этой странице.</p>
+        <p id="profile-line" class="muted note"></p>
+      </section>
+    </main>
+  </body>
+</html>

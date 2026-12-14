@@ -67,8 +67,22 @@ var PbHost = (() => {
         return null;
       }
     },
-    openPrimaryPasswordDialog() {
-      window.openDialog("chrome://mozapps/content/preferences/changemp.xhtml", "", "centerscreen,chrome,modal,titlebar");
+    // Sets, changes or removes (newPassword "") the primary password of the internal key token.
+    // Returns "ok", "bad-password" or "failed".
+    changePrimaryPassword(oldPassword, newPassword) {
+      try {
+        const token = Cc["@mozilla.org/security/internalkeytoken;1"].createInstance(Ci.nsIPKCS11Token);
+        token.changePassword(oldPassword, newPassword);
+        return "ok";
+      } catch (e) {
+        const service = Cc["@mozilla.org/nss_errors_service;1"].getService(Ci.nsINSSErrorsService);
+        // SEC_ERROR_BASE + 15 = SEC_ERROR_BAD_PASSWORD
+        if (e.result == service.getXPCOMFromNSSError(Ci.nsINSSErrorsService.NSS_SEC_ERROR_BASE + 15)) {
+          return "bad-password";
+        }
+        console.error("primary password", e);
+        return "failed";
+      }
     },
 
     async extensionNames() {

@@ -134,6 +134,46 @@ button.danger:active { background: color-mix(in srgb, var(--pbs-danger) 18%, tra
 button.danger[data-confirm] { background: var(--pbs-danger); border-color: var(--pbs-danger); color: var(--pbs-bg); }
 button.danger[data-confirm]:hover { background: color-mix(in srgb, var(--pbs-danger) 88%, var(--pbs-text)); }
 
+/* ---- toggles (other protection settings) ---- */
+.toggles { border-bottom: 1px solid var(--pbs-line); }
+.trow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--pbs-line);
+  cursor: pointer;
+  transition: background-color var(--pbs-fast) var(--pbs-ease);
+}
+.trow:hover { background: color-mix(in srgb, var(--pbs-text) 4%, transparent); }
+.trow-text { display: grid; gap: 0; }
+.trow input { accent-color: var(--pbs-accent); width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.trow:has(input:focus-visible) { outline: 2px solid var(--pbs-accent); outline-offset: -2px; }
+
+/* ---- master password ---- */
+#master { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--pbs-line); }
+#master h2 { margin: 0 0 4px; }
+#master-form { margin: 16px 0; }
+#master-form label { display: grid; gap: 4px; max-width: 20rem; margin-bottom: 12px; }
+#master-form label[hidden] { display: none; }
+input[type="password"], select {
+  font: inherit;
+  color: var(--pbs-text);
+  background: transparent;
+  border: 1px solid var(--pbs-line);
+  border-radius: var(--pbs-radius);
+  padding: 6px 8px;
+  min-height: 32px;
+}
+input[type="password"]:focus-visible, select:focus-visible { outline: 2px solid var(--pbs-accent); outline-offset: 1px; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.check input { accent-color: var(--pbs-accent); width: 16px; height: 16px; margin: 0; }
+.check[data-disabled="true"] { opacity: 0.5; cursor: default; }
+#master-status { min-height: 1.55em; margin: 12px 0 8px; color: var(--pbs-muted); }
+#master-status[data-state="done"] { color: var(--pbs-text); }
+#master-status[data-state="error"] { color: var(--pbs-danger); }
+
 /* ---- forget section: no box, only a rule above it ---- */
 #forget { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--pbs-line); }
 #forget h2 { margin: 0 0 4px; }

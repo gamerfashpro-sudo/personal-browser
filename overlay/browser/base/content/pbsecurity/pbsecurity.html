@@ -49,6 +49,29 @@
         <div id="groups"></div>
       </section>
 
+      <section aria-labelledby="more-title" id="more">
+        <h2 id="more-title">Другие настройки защиты</h2>
+        <p class="muted">Здесь собраны настройки приватности браузера, которые раньше были в обычных настройках.</p>
+        <div id="more-list" class="toggles"></div>
+      </section>
+
+      <section aria-labelledby="master-title" id="master">
+        <h2 id="master-title">Мастер-пароль</h2>
+        <p id="master-text" class="muted"></p>
+        <form id="master-form" autocomplete="off">
+          <label id="master-old-row" hidden>Текущий пароль<input id="master-old" type="password" autocomplete="current-password" /></label>
+          <label>Новый пароль<input id="master-new" type="password" autocomplete="new-password" /></label>
+          <label>Повторите пароль<input id="master-new2" type="password" autocomplete="new-password" /></label>
+          <div class="actions">
+            <button id="master-set" type="submit">Задать пароль</button>
+            <button id="master-remove" type="button" class="danger" hidden>Убрать пароль</button>
+          </div>
+        </form>
+        <label class="check" id="master-lock-row"><input id="master-lock" type="checkbox" /><span>Спрашивать пароль при запуске браузера</span></label>
+        <p id="master-status" role="status" aria-live="polite"></p>
+        <p class="muted note">Если забыть пароль, сохранённые пароли восстановить нельзя, их придётся удалить.</p>
+      </section>
+
       <section aria-labelledby="forget-title" id="forget">
         <h2 id="forget-title">Забыть всё</h2>
         <p class="muted">Удаляет выбранное из этого браузера. Сохранённые пароли и открытые вкладки не затрагиваются.</p>

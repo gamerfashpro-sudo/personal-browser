@@ -169,7 +169,10 @@ const GROUPS = [
         check: () => PbHost.primaryPasswordSet() === true,
         action: on => ({
           label: on ? "Изменить…" : "Задать…",
-          run: () => PbHost.openPrimaryPasswordDialog(),
+          run: () => {
+            document.getElementById("master").scrollIntoView();
+            document.getElementById(PbHost.primaryPasswordSet() ? "master-old" : "master-new").focus();
+          },
         }),
       },
       {
@@ -184,7 +187,7 @@ const GROUPS = [
     rows: [
       {
         title: "Проверка новых версий",
-        why: () => "Раз в сутки браузер смотрит, вышла ли новая версия, и сообщает об этом. Сам ничего не скачивает.",
+        why: () => "Браузер сам проверяет новые версии, скачивает установщик, сверяет его сумму и ставит по вашему согласию (настройки обновлений на странице настроек).",
         // the pref has no default; the updater treats a missing value as on
         check: () => pref("pb.update.enabled") !== false,
       },
@@ -276,6 +279,108 @@ async function render() {
   document.body.dataset.total = String(total);
 }
 
+// ---------- other protection settings (Firefox's privacy preferences, in one place) ----------
+// block: the permission is blocked without asking (value 2); the pref default means "ask".
+const boolRow = (title, why, key) => ({ title, why, read: () => PbHost.get(key) === true, write: v => PbHost.set(key, v) });
+const blockRow = (title, why, keys, blockValue = 2) => ({
+  title, why,
+  read: () => keys.every(k => PbHost.get(k) === blockValue),
+  write: v => keys.forEach(k => (v ? PbHost.set(k, blockValue) : PbHost.clear(k))),
+});
+const MORE = [
+  boolRow("Предлагать сохранять пароли", "Браузер спрашивает, сохранить ли пароль, который вы ввели на сайте.", "signon.rememberSignons"),
+  boolRow("Автозаполнение адресов", "Подставляет сохранённые адреса в формы.", "extensions.formautofill.addresses.enabled"),
+  boolRow("Автозаполнение банковских карт", "Подставляет сохранённые карты в формы оплаты.", "extensions.formautofill.creditCards.enabled"),
+  boolRow("Блокировать всплывающие окна", "Сайты не открывают новые окна без вашего действия.", "dom.disable_open_during_load"),
+  boolRow("Просить сайты не отслеживать", "Отправляет заголовок «Не отслеживать». Многие сайты его игнорируют.", "privacy.donottrackheader.enabled"),
+  blockRow("Не спрашивать про уведомления", "Запросы на уведомления блокируются молча.", ["permissions.default.desktop-notification"]),
+  blockRow("Не спрашивать про местоположение", "Запросы на геолокацию блокируются молча.", ["permissions.default.geo"]),
+  blockRow("Не спрашивать про камеру и микрофон", "Запросы на камеру и микрофон блокируются молча. Видеозвонки перестанут работать, пока не включите.", ["permissions.default.camera", "permissions.default.microphone"]),
+  blockRow("Блокировать автозапуск звука и видео", "Страницы не начинают воспроизведение сами, пока вы не нажмёте.", ["media.autoplay.default"], 5),
+];
+
+function renderMore() {
+  const box = document.getElementById("more-list");
+  const fragment = document.createDocumentFragment();
+  for (const row of MORE) {
+    const label = el("label", "trow");
+    const text = el("span", "trow-text");
+    text.append(el("span", "row-title", row.title), el("span", "row-why", row.why));
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = !!row.read();
+    input.dataset.row = row.title;
+    input.addEventListener("change", () => {
+      row.write(input.checked);
+      render();
+    });
+    label.append(text, input);
+    fragment.appendChild(label);
+  }
+  box.replaceChildren(fragment);
+}
+
+// ---------- primary (master) password ----------
+function setupMaster() {
+  const $ = id => document.getElementById(id);
+  const status = $("master-status");
+  const say = (text, state) => {
+    status.dataset.state = state || "";
+    status.textContent = text;
+  };
+  function renderMaster() {
+    const set = PbHost.primaryPasswordSet() === true;
+    $("master-text").textContent = set
+      ? "Мастер-пароль задан: сохранённые пароли зашифрованы."
+      : "Мастер-пароль не задан: сохранённые пароли доступны любому, кто откроет профиль.";
+    $("master-old-row").hidden = !set;
+    $("master-remove").hidden = !set;
+    $("master-set").textContent = set ? "Сменить пароль" : "Задать пароль";
+    $("master-lock").disabled = !set;
+    $("master-lock").checked = set && PbHost.get("pb.lock.atStart") === true;
+    $("master-lock-row").dataset.disabled = set ? "" : "true";
+  }
+  $("master-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const set = PbHost.primaryPasswordSet() === true;
+    const pw = $("master-new").value;
+    if (pw.length < 6) {
+      return say("Пароль слишком короткий: нужно не меньше 6 символов.", "error");
+    }
+    if (pw !== $("master-new2").value) {
+      return say("Пароли не совпадают.", "error");
+    }
+    const result = PbHost.changePrimaryPassword(set ? $("master-old").value : "", pw);
+    if (result == "ok") {
+      say(set ? "Пароль изменён." : "Пароль задан. Сохранённые пароли теперь зашифрованы.", "done");
+      for (const id of ["master-old", "master-new", "master-new2"]) {
+        $(id).value = "";
+      }
+    } else {
+      say(result == "bad-password" ? "Текущий пароль неверный." : "Не получилось изменить пароль.", "error");
+    }
+    renderMaster();
+    render();
+  });
+  $("master-remove").addEventListener("click", () => {
+    const result = PbHost.changePrimaryPassword($("master-old").value, "");
+    if (result == "ok") {
+      PbHost.clear("pb.lock.atStart");
+      say("Пароль убран. Сохранённые пароли больше не защищены.", "done");
+      $("master-old").value = "";
+    } else {
+      say(result == "bad-password" ? "Введите текущий пароль и нажмите ещё раз." : "Не получилось убрать пароль.", "error");
+    }
+    renderMaster();
+    render();
+  });
+  $("master-lock").addEventListener("change", event => {
+    PbHost.set("pb.lock.atStart", event.target.checked);
+    say(event.target.checked ? "При следующем запуске браузер спросит пароль." : "Пароль при запуске спрашиваться не будет.", "done");
+  });
+  renderMaster();
+}
+
 // ---------- forget everything ----------
 const RANGE_TEXT = { hour: "за последний час", day: "за сутки", all: "за всё время" };
 const ITEM_TEXT = {
@@ -349,7 +454,13 @@ document.querySelectorAll("#levels input").forEach(input => {
   });
 });
 setupForget();
+setupMaster();
+renderMore();
 render();
 
-const stopWatching = PbHost.observe([...BASE_KEYS, ...EXTRA_KEYS, "network.trr.mode", "pb.update.enabled", "datareporting.healthreport.uploadEnabled"], render);
+const MORE_KEYS = ["signon.rememberSignons", "extensions.formautofill.addresses.enabled", "extensions.formautofill.creditCards.enabled", "dom.disable_open_during_load", "privacy.donottrackheader.enabled", "permissions.default.desktop-notification", "permissions.default.geo", "permissions.default.camera", "permissions.default.microphone", "media.autoplay.default"];
+const stopWatching = PbHost.observe([...BASE_KEYS, ...EXTRA_KEYS, "network.trr.mode", "pb.update.enabled", "datareporting.healthreport.uploadEnabled", ...MORE_KEYS], () => {
+  render();
+  renderMore();
+});
 window.addEventListener("pagehide", stopWatching, { once: true });

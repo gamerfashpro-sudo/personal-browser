@@ -171,18 +171,19 @@ const done = arguments[arguments.length - 1];
   };
   const own = ["dom.security.https_only_mode", "privacy.globalprivacycontrol.enabled", "network.prefetch-next", "network.dns.disablePrefetch",
     "network.predictor.enabled", "media.peerconnection.ice.default_address_only", "browser.contentblocking.category", "network.trr.mode",
-    "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled", "privacy.fingerprintingProtection"];
+    "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled", "privacy.fingerprintingProtection",
+    "extensions.enabledScopes", "pb.sleep.pinned", "pb.update.auto", "pb.update.installOnQuit", "pb.lock.atStart"];
   const effective = ["browser.contentblocking.category", "privacy.trackingprotection.enabled", "privacy.query_stripping.enabled",
     "privacy.fingerprintingProtection", "network.cookie.cookieBehavior", "privacy.trackingprotection.socialtracking.enabled",
     "privacy.trackingprotection.fingerprinting.enabled", "privacy.trackingprotection.cryptomining.enabled", "privacy.bounceTrackingProtection.mode",
     "network.http.referer.XOriginTrimmingPolicy", "dom.security.https_only_mode", "browser.ml.chat.enabled", "xpinstall.signatures.required"];
-  const wanted = { ubolite: "uBOLiteRedux@raymondhill.net" };
+  const wanted = { ubo: "uBlock0@raymondhill.net" };
   const addons = {};
   for (let i = 0; i < 45 && Object.keys(addons).length < 1; i++) {
     for (const [k, id] of Object.entries(wanted)) {
       if (addons[k]) continue;
       const a = await AddonManager.getAddonByID(id);
-      if (a) addons[k] = { version: a.version, active: a.isActive, signed: a.signedState };
+      if (a) addons[k] = { version: a.version, active: a.isActive, signed: a.signedState, canUninstall: !!(a.permissions & AddonManager.PERM_CAN_UNINSTALL) };
     }
     if (Object.keys(addons).length < 1) await new Promise(r => window.setTimeout(r, 2000));
   }
@@ -203,7 +204,8 @@ const done = arguments[arguments.length - 1];
     $wantOwn = @{ 'dom.security.https_only_mode' = $true; 'privacy.globalprivacycontrol.enabled' = $true; 'network.prefetch-next' = $false
                   'network.dns.disablePrefetch' = $true; 'network.predictor.enabled' = $false; 'media.peerconnection.ice.default_address_only' = $true
                   'browser.contentblocking.category' = 'strict'; 'network.trr.mode' = 2
-                  'privacy.trackingprotection.enabled' = $true; 'privacy.query_stripping.enabled' = $true; 'privacy.fingerprintingProtection' = $true }
+                  'privacy.trackingprotection.enabled' = $true; 'privacy.query_stripping.enabled' = $true; 'privacy.fingerprintingProtection' = $true
+                  'extensions.enabledScopes' = 5; 'pb.sleep.pinned' = $false; 'pb.update.auto' = $true; 'pb.update.installOnQuit' = $true; 'pb.lock.atStart' = $false }
     foreach ($k in $wantOwn.Keys) {
         if ("$($sec.own.$k)" -ne "$($wantOwn[$k])") { throw "default pref $k is '$($sec.own.$k)', expected '$($wantOwn[$k])'" }
     }
@@ -215,12 +217,15 @@ const done = arguments[arguments.length - 1];
     foreach ($k in $wantEff.Keys) { if ("$($sec.effective.$k)" -ne "$($wantEff[$k])") { $missing += "$k=$($sec.effective.$k) (want $($wantEff[$k]))" } }
     if ($missing) { throw "strict protection / policies not in effect: $($missing -join '; ')" }
     $results += "dns: currentTrrMode=$($sec.trr) (2 = DNS over HTTPS first, native DNS as fallback)"
-    foreach ($k in 'ubolite') {
+    foreach ($k in 'ubo') {
         $x = $sec.addons.$k
         if ($x) { $results += "extension ${k}: version $($x.version) active=$($x.active) signedState=$($x.signed)" }
         else { Publish-Note warning 'Extensions' "$k did not install within 90 seconds (needs access to addons.mozilla.org on first start)" }
     }
-    if (-not $sec.addons.ubolite) { throw 'uBlock Origin Lite (ad blocker) was not installed' }
+    if (-not $sec.addons.ubo) { throw 'uBlock Origin (ad blocker) was not installed' }
+    if (-not $sec.addons.ubo.active) { throw 'uBlock Origin is installed but not active' }
+    if (-not $sec.addons.ubo.canUninstall) { throw 'uBlock Origin cannot be uninstalled by the person (it must be removable)' }
+    if ($sec.policies -contains 'ExtensionSettings') { throw 'policy ExtensionSettings is active: add-ons installed by it cannot be removed' }
 
     # Update checker: version stamped by the build, release comparison on fake data, the notification bar, then one live call.
     $upd = Invoke-ChromeAsync @'
@@ -320,6 +325,13 @@ const done = arguments[arguments.length - 1];
   gBrowser.selectedTab = idle;
   out.backAfterSelect = await loaded(idle, "example.com");
   out.idleUri = idle.linkedBrowser.currentURI.spec;
+  // the person allows pinned tabs to sleep
+  gBrowser.selectedTab = selected;
+  Services.prefs.setBoolPref("pb.sleep.pinned", true);
+  pinned.updateLastAccessed(old);
+  await PbSleep.sweep({ minInactiveMs: 10 * 60 * 1000 });
+  out.pinnedAsleepWhenAllowed = pinned.hasAttribute("pending");
+  Services.prefs.clearUserPref("pb.sleep.pinned");
   for (const t of [idle, pinned, recent]) gBrowser.removeTab(t);
   return out;
 })().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e), stack: String(e.stack).slice(0, 300) })));
@@ -335,6 +347,7 @@ const done = arguments[arguments.length - 1];
     if ($slp.recentAsleep) { throw 'a recently used tab was unloaded' }
     if ($slp.selectedAsleep) { throw 'the selected tab was unloaded' }
     if ($slp.sweep.slept -ne 1) { throw "expected exactly 1 tab to sleep, sweep says $($slp.sweep | ConvertTo-Json -Compress)" }
+    if (-not $slp.pinnedAsleepWhenAllowed) { throw 'a pinned tab did not sleep although the person allowed it (pb.sleep.pinned)' }
     if (-not $slp.backAfterSelect) { throw "the unloaded tab did not come back when selected (uri: $($slp.idleUri))" }
 
     # Security center: toolbar button, about:pbsecurity (privileged page), level switch against real prefs, "forget everything" on a real cookie and history entry.
@@ -521,6 +534,245 @@ const done = arguments[arguments.length - 1];
     if ($sc.forget.cookies -ne 0 -or $sc.forget.history) { throw "forget everything left data behind: cookies=$($sc.forget.cookies) history=$($sc.forget.history)" }
     if (-not $sc.buttonOpened) { throw "the toolbar button did not open about:pbsecurity (the page itself works when opened directly); diagnostics: $($sc.diag | ConvertTo-Json -Compress -Depth 5)" }
 
+    # Settings page, the primary-password lock (fake key token), the one-time ad blocker clean-up (fake add-on manager),
+    # and the primary-password functions of the settings (real key token, removed again at once).
+    $stRaw = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const waitFor = async (fn, ms = 15000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch (e) {} await sleep(200); }
+    return null;
+  };
+  const shot = () => {
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
+    return c.toDataURL("image/png");
+  };
+  const out = {};
+  const { PbSecurity } = ChromeUtils.importESModule("resource:///modules/PbSecurity.sys.mjs");
+
+  // lock at start
+  const token = (hasPassword, how, loggedIn = false) => ({ hasPassword, isLoggedIn: loggedIn, login() { if (how == "throw") throw new Error("cancelled"); if (how == "ok") this.isLoggedIn = true; } });
+  let quits = 0;
+  const quit = () => { quits++; };
+  out.lockDefault = Services.prefs.getDefaultBranch("").getBoolPref("pb.lock.atStart", null);
+  const lock = {};
+  Services.prefs.setBoolPref("pb.lock.atStart", false);
+  lock.off = PbSecurity.lockIfNeeded({ token: token(true, "ok"), quit });
+  Services.prefs.setBoolPref("pb.lock.atStart", true);
+  lock.noPassword = PbSecurity.lockIfNeeded({ token: token(false, "ok"), quit });
+  lock.unlocked = PbSecurity.lockIfNeeded({ token: token(true, "ok", true), quit });
+  lock.ok = PbSecurity.lockIfNeeded({ token: token(true, "ok"), quit });
+  lock.quitsBefore = quits;
+  lock.cancelled = PbSecurity.lockIfNeeded({ token: token(true, "throw"), quit });
+  lock.stillLocked = PbSecurity.lockIfNeeded({ token: token(true, "none"), quit });
+  lock.broken = PbSecurity.lockIfNeeded({ token: { get hasPassword() { throw new Error("broken token"); } }, quit });
+  lock.quits = quits;
+  Services.prefs.clearUserPref("pb.lock.atStart");
+  out.lock = lock;
+
+  // ad blocker clean-up
+  const FLAG = "pb.migrated.ubo";
+  const manager = (ids, log) => ({ getAddonByID: async id => ids.includes(id) ? { uninstall: async () => { log.push(id); } } : null });
+  const LITE = "uBOLiteRedux@raymondhill.net", FULL = "uBlock0@raymondhill.net";
+  const mig = {};
+  for (const [name, ids] of [["liteOnly", [LITE]], ["both", [LITE, FULL]], ["none", []], ["fullOnly", [FULL]]]) {
+    Services.prefs.clearUserPref(FLAG);
+    const log = [];
+    const r = await PbSecurity.migrateBlocker({ manager: manager(ids, log) });
+    mig[name] = { r, removed: log.join(","), flag: Services.prefs.getBoolPref(FLAG, false) };
+  }
+  mig.again = await PbSecurity.migrateBlocker({ manager: manager([LITE, FULL], []) });
+  Services.prefs.setBoolPref(FLAG, true);
+  out.migration = mig;
+
+  // settings page
+  const tab = gBrowser.addTrustedTab("about:pbsettings");
+  gBrowser.selectedTab = tab;
+  const doc = await waitFor(() => { const d = gBrowser.selectedBrowser.contentDocument; return d && d.getElementById("styles") && d.querySelectorAll("#styles input").length >= 6 && d; }, 20000);
+  out.page = { loaded: !!doc };
+  if (!doc) { out.page.html = String(gBrowser.selectedBrowser.contentDocument?.documentElement?.outerHTML).slice(0, 300); return out; }
+  const w = doc.defaultView;
+  out.page.system = doc.nodePrincipal.isSystemPrincipal;
+  out.page.title = doc.title;
+  out.page.styles = doc.querySelectorAll("#styles input").length;
+  out.page.styleChecked = doc.querySelector("#styles input:checked")?.value;
+  out.page.updateLine = doc.getElementById("update-line").textContent;
+  out.page.securityLine = doc.getElementById("security-line").textContent;
+  out.page.profileLine = doc.getElementById("profile-line").textContent;
+  await sleep(400);
+  out.png = shot();
+  doc.querySelector('#styles input[value="paper"]').click();
+  out.page.styleSet = !!(await waitFor(() => Services.prefs.getStringPref("pb.ui.style", "") == "paper", 5000));
+  await sleep(600);
+  out.pngPaper = shot();
+  Services.prefs.setStringPref("pb.ui.style", "graphite");
+
+  const sleepOn = doc.getElementById("sleep-on");
+  const sl = { before: Services.prefs.getIntPref("pb.sleep.minutes"), shownOn: sleepOn.checked, options: doc.querySelectorAll("#sleep-minutes option").length, selected: doc.getElementById("sleep-minutes").value };
+  sleepOn.click(); await sleep(250);
+  sl.afterOff = Services.prefs.getIntPref("pb.sleep.minutes");
+  sl.selectDisabled = doc.getElementById("sleep-minutes").disabled;
+  sleepOn.click(); await sleep(250);
+  sl.afterOn = Services.prefs.getIntPref("pb.sleep.minutes");
+  const sel = doc.getElementById("sleep-minutes");
+  sel.value = "60"; sel.dispatchEvent(new w.Event("change", { bubbles: true })); await sleep(250);
+  sl.afterSelect = Services.prefs.getIntPref("pb.sleep.minutes");
+  const pin = doc.getElementById("sleep-pinned");
+  pin.click(); await sleep(250);
+  sl.pinnedOn = Services.prefs.getBoolPref("pb.sleep.pinned", false);
+  doc.getElementById("sleep-pinned").click(); await sleep(250);
+  sl.pinnedOff = Services.prefs.getBoolPref("pb.sleep.pinned", false);
+  out.sleep = sl;
+  for (const k of ["pb.sleep.minutes", "pb.sleep.pinned", "pb.sleep.minutesWhenOn"]) Services.prefs.clearUserPref(k);
+
+  const auto = doc.getElementById("update-auto");
+  auto.click(); await sleep(250);
+  out.update = { autoOff: Services.prefs.getBoolPref("pb.update.auto", true) };
+  doc.getElementById("update-auto").click(); await sleep(250);
+  out.update.autoBack = Services.prefs.getBoolPref("pb.update.auto", false);
+
+  const H = w.PbHost;
+  const master = { before: H.primaryPasswordSet() };
+  try {
+    master.set = H.changePrimaryPassword("", "pbtest-123456");
+    master.afterSet = H.primaryPasswordSet();
+    master.wrong = H.changePrimaryPassword("wrong-password", "zzz-zzz-zzz");
+    master.afterWrong = H.primaryPasswordSet();
+  } finally {
+    master.remove = H.changePrimaryPassword("pbtest-123456", "");
+    master.afterRemove = H.primaryPasswordSet();
+  }
+  out.master = master;
+  gBrowser.removeTab(tab);
+  return out;
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e), stack: String(e.stack).slice(0, 400) })));
+'@
+    if (-not $stRaw) { throw 'settings page script returned nothing' }
+    $st = $stRaw | ConvertFrom-Json
+    if ($st.error) { throw "settings page script failed: $($st.error) $($st.stack)" }
+    foreach ($pair in @(@('png', 'settings.png'), @('pngPaper', 'settings-paper.png'))) {
+        if ($st.($pair[0])) { [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\$($pair[1])"), [Convert]::FromBase64String($st.($pair[0]).Substring($st.($pair[0]).IndexOf(',') + 1))) }
+    }
+    $results += "settings page: loaded=$($st.page.loaded) system=$($st.page.system) title='$($st.page.title)' styles=$($st.page.styles) checked=$($st.page.styleChecked) styleSet=$($st.page.styleSet)"
+    $results += "settings page texts: update='$($st.page.updateLine)' security='$($st.page.securityLine)' profile='$($st.page.profileLine)'"
+    $results += "settings sleep: $($st.sleep | ConvertTo-Json -Compress) update: $($st.update | ConvertTo-Json -Compress)"
+    $results += "lock at start: $($st.lock | ConvertTo-Json -Compress); ad blocker clean-up: $($st.migration | ConvertTo-Json -Compress -Depth 4); master password: $($st.master | ConvertTo-Json -Compress)"
+    if (-not $st.page.loaded) { throw "about:pbsettings did not render: $($st.page.html)" }
+    if (-not $st.page.system) { throw 'about:pbsettings is not a privileged (chrome) page' }
+    if ($st.page.styles -ne 6) { throw "settings page shows $($st.page.styles) styles, expected 6" }
+    if ($st.page.styleChecked -ne 'graphite') { throw "settings page marks style '$($st.page.styleChecked)', expected graphite" }
+    if (-not $st.page.styleSet) { throw 'choosing a style on the settings page did not change pb.ui.style' }
+    if ($st.page.updateLine -notmatch '0\.\d+\.\d+-alpha\.\d+') { throw "update line has no version: '$($st.page.updateLine)'" }
+    if ($st.page.securityLine -notlike '*Уровень защиты: строгий*') { throw "security line is wrong: '$($st.page.securityLine)'" }
+    if ($st.sleep.before -ne 20 -or -not $st.sleep.shownOn -or $st.sleep.selected -ne '20') { throw "sleep controls start state is wrong: $($st.sleep | ConvertTo-Json -Compress)" }
+    if ($st.sleep.afterOff -ne 0 -or -not $st.sleep.selectDisabled) { throw "turning tab sleep off did not set 0 minutes: $($st.sleep | ConvertTo-Json -Compress)" }
+    if ($st.sleep.afterOn -ne 20) { throw "turning tab sleep on again did not restore 20 minutes: $($st.sleep | ConvertTo-Json -Compress)" }
+    if ($st.sleep.afterSelect -ne 60) { throw "choosing 60 minutes did not save it: $($st.sleep | ConvertTo-Json -Compress)" }
+    if (-not $st.sleep.pinnedOn -or $st.sleep.pinnedOff) { throw "the pinned-tabs switch does not write pb.sleep.pinned: $($st.sleep | ConvertTo-Json -Compress)" }
+    if ($st.update.autoOff -or -not $st.update.autoBack) { throw "the automatic download switch does not write pb.update.auto: $($st.update | ConvertTo-Json -Compress)" }
+    if ($st.lockDefault -ne $false) { throw "pb.lock.atStart default is '$($st.lockDefault)', expected false" }
+    $lk = $st.lock
+    if ($lk.off -ne 'off' -or $lk.noPassword -ne 'no-password' -or $lk.unlocked -ne 'unlocked' -or $lk.ok -ne 'ok' -or $lk.quitsBefore -ne 0) { throw "lock at start: wrong result for the normal cases: $($lk | ConvertTo-Json -Compress)" }
+    if ($lk.cancelled -ne 'closed' -or $lk.stillLocked -ne 'closed' -or $lk.quits -ne 2) { throw "lock at start must close the browser when the password is not entered: $($lk | ConvertTo-Json -Compress)" }
+    if ($lk.broken -ne 'token-error') { throw "lock at start must not lock the person out when the key token is unreadable: $($lk | ConvertTo-Json -Compress)" }
+    $mg = $st.migration
+    if ($mg.liteOnly.r -ne 'waiting' -or $mg.liteOnly.removed -or $mg.liteOnly.flag) { throw "ad blocker clean-up must wait while only the Lite copy exists: $($mg.liteOnly | ConvertTo-Json -Compress)" }
+    if ($mg.both.r -ne 'removed' -or $mg.both.removed -ne 'uBOLiteRedux@raymondhill.net' -or -not $mg.both.flag) { throw "ad blocker clean-up must remove only the Lite copy when both exist: $($mg.both | ConvertTo-Json -Compress)" }
+    if ($mg.none.r -ne 'no-lite' -or $mg.fullOnly.r -ne 'no-lite' -or $mg.again -ne 'done') { throw "ad blocker clean-up: wrong result when there is nothing to remove: $($mg | ConvertTo-Json -Compress -Depth 4)" }
+    if ($st.master.set -ne 'ok' -or -not $st.master.afterSet) { throw "primary password could not be set: $($st.master | ConvertTo-Json -Compress)" }
+    if ($st.master.wrong -ne 'bad-password' -or -not $st.master.afterWrong) { throw "a wrong old primary password was not rejected: $($st.master | ConvertTo-Json -Compress)" }
+    if ($st.master.remove -ne 'ok' -or $st.master.afterRemove) { throw "primary password could not be removed again: $($st.master | ConvertTo-Json -Compress)" }
+
+    # Update download: a local file server stands in for GitHub. A correct checksum is accepted, a wrong one is rejected and leaves no file.
+    $srvRoot = Join-Path ([IO.Path]::GetTempPath()) 'pb-update-srv'
+    Remove-Item $srvRoot -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force "$srvRoot\good", "$srvRoot\bad" | Out-Null
+    $bytes = New-Object byte[] 300000
+    (New-Object Random 7).NextBytes($bytes)
+    $setupGood = 'PersonalBrowser-v999.0.0-alpha.1-win64-setup.exe'
+    $setupBad = 'PersonalBrowser-v999.0.0-alpha.2-win64-setup.exe'
+    [IO.File]::WriteAllBytes("$srvRoot\good\$setupGood", $bytes)
+    [IO.File]::WriteAllBytes("$srvRoot\bad\$setupBad", $bytes)
+    $hash = (Get-FileHash "$srvRoot\good\$setupGood" -Algorithm SHA256).Hash.ToLower()
+    [IO.File]::WriteAllText("$srvRoot\good\SHA256SUMS.txt", "$hash  $setupGood`n")
+    [IO.File]::WriteAllText("$srvRoot\bad\SHA256SUMS.txt", ('0' * 64) + "  $setupBad`n")
+    $http = Start-Process python -ArgumentList '-m', 'http.server', '18090', '--bind', '127.0.0.1', '--directory', $srvRoot -PassThru -WindowStyle Hidden
+    try {
+        $up2 = $null
+        for ($i = 0; $i -lt 15 -and -not $up2; $i++) {
+            try { $up2 = Invoke-WebRequest 'http://127.0.0.1:18090/good/SHA256SUMS.txt' -UseBasicParsing -TimeoutSec 3 } catch { Start-Sleep -Seconds 1 }
+        }
+        if (-not $up2) { throw 'local test file server did not start' }
+        $dlRaw = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const { PbUpdater } = ChromeUtils.importESModule("resource:///modules/PbUpdater.sys.mjs");
+  const base = "http://127.0.0.1:18090/";
+  const rel = (dir, tag) => {
+    const setup = "PersonalBrowser-" + tag + "-win64-setup.exe";
+    return { tag_name: tag, assets: [
+      { name: setup, size: 300000, browser_download_url: base + dir + "/" + setup },
+      { name: "SHA256SUMS.txt", size: 100, browser_download_url: base + dir + "/SHA256SUMS.txt" } ] };
+  };
+  const out = {};
+  const good = rel("good", "v999.0.0-alpha.1");
+  const bad = rel("bad", "v999.0.0-alpha.2");
+  out.assetsOk = !!PbUpdater.pickAssets(good, base);
+  out.assetsForeign = !!PbUpdater.pickAssets(good);
+  try { out.goodPath = await PbUpdater.download(good, { base }); } catch (e) { out.goodError = String(e); }
+  out.goodExists = out.goodPath ? await IOUtils.exists(out.goodPath) : false;
+  out.staged = PbUpdater.stagedTag();
+  try { await PbUpdater.apply({ dryRun: true }); out.applyDry = "ok"; } catch (e) { out.applyDry = String(e.message || e); }
+  try { await PbUpdater.download(bad, { base }); out.badResult = "accepted"; } catch (e) { out.badResult = String(e.message || e); }
+  const badPath = PathUtils.join(PbUpdater.updateDir(), bad.tag_name, "PersonalBrowser-v999.0.0-alpha.2-win64-setup.exe");
+  out.badLeft = await IOUtils.exists(badPath);
+  out.stagedAfterBad = PbUpdater.stagedTag();
+  out.cmd = PbUpdater.installCommand("C:\\x\\setup.exe").args;
+  await PbUpdater.cleanup();
+  out.keptNewer = out.goodPath ? await IOUtils.exists(out.goodPath) : false;
+  Services.prefs.clearUserPref("pb.update.staged");
+  Services.prefs.clearUserPref("pb.update.stagedPath");
+  await PbUpdater.cleanup();
+  out.removedOld = out.goodPath ? !(await IOUtils.exists(out.goodPath)) : false;
+  return out;
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e) })));
+'@
+        if (-not $dlRaw) { throw 'update download script returned nothing' }
+        $dl = $dlRaw | ConvertFrom-Json
+        if ($dl.error) { throw "update download script failed: $($dl.error)" }
+        $results += "update download: $($dl | ConvertTo-Json -Compress)"
+        if (-not $dl.assetsOk) { throw 'update download: installer and checksum assets were not recognised' }
+        if ($dl.assetsForeign) { throw 'update download: files outside the project releases would be accepted' }
+        if ($dl.goodError -or -not $dl.goodExists) { throw "update download: a correct file was not accepted: $($dl.goodError)" }
+        if ($dl.staged -ne 'v999.0.0-alpha.1') { throw "update download: staged version is '$($dl.staged)'" }
+        if ($dl.applyDry -ne 'ok' -and $dl.applyDry -notlike '*portable*') { throw "update install (dry run) failed unexpectedly: $($dl.applyDry)" }
+        if ($dl.badResult -notlike '*does not match*') { throw "update download: a file with a wrong checksum was not rejected: $($dl.badResult)" }
+        if ($dl.badLeft) { throw 'update download: a rejected file was left on disk' }
+        if ($dl.stagedAfterBad -ne 'v999.0.0-alpha.1') { throw "update download: a rejected file changed the staged version to '$($dl.stagedAfterBad)'" }
+        if ($dl.cmd -notcontains '/RELAUNCH' -or $dl.cmd -notcontains '/VERYSILENT') { throw "update install command is wrong: $($dl.cmd -join ' ')" }
+        if (-not $dl.keptNewer -or -not $dl.removedOld) { throw "update clean-up: keptNewer=$($dl.keptNewer) removedOld=$($dl.removedOld)" }
+    }
+    finally {
+        if ($http) { Stop-Process -Id $http.Id -Force -ErrorAction SilentlyContinue }
+    }
+
+    # Start page picture (the automation driver switches the start page off; turn it on to look at it). A picture, not a pass criterion.
+    try {
+        Invoke-Chrome 'Services.prefs.setBoolPref("browser.newtabpage.enabled", true); return true;' | Out-Null
+        Set-Context 'content'
+        Invoke-RestMethod "$($script:session)/url" -Method Post -Body (@{ url = 'about:newtab' } | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 60 | Out-Null
+        Start-Sleep -Seconds 8
+        $np = (Invoke-RestMethod "$($script:session)/screenshot" -TimeoutSec 60).value
+        [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\$ShotPrefix-startpage.png"), [Convert]::FromBase64String($np))
+        $results += 'start page picture saved'
+    }
+    catch { Publish-Note warning 'Start page picture' "$_" }
+    finally { try { Set-Context 'chrome' } catch {} }
+
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];
 (async () => {
@@ -583,6 +835,39 @@ const done = arguments[arguments.length - 1];
     if ($ExpectLocale -and $id.defaultRequestedPref -ne $ExpectLocale) { $problems += "default intl.locale.requested is '$($id.defaultRequestedPref)', expected '$ExpectLocale'" }
     if ($ExpectLocale -and $id.locale -ne $ExpectLocale) { $problems += "locale is '$($id.locale)', expected '$ExpectLocale'" }
     if ($id.policies -notcontains 'DisableAppUpdate') { $problems += 'policy DisableAppUpdate is not active' }
+    # An add-on that came with the browser can be removed, and stays removed after a restart.
+    if ($ProfileDir) {
+        $rm = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const id = "uBlock0@raymondhill.net";
+  const a = await AddonManager.getAddonByID(id);
+  if (!a) return { present: false };
+  const can = !!(a.permissions & AddonManager.PERM_CAN_UNINSTALL);
+  await a.uninstall();
+  await new Promise(r => window.setTimeout(r, 1500));
+  return { present: true, can, goneNow: !(await AddonManager.getAddonByID(id)), flag: Services.prefs.getBoolPref("extensions.installedDistroAddon." + id, null) };
+})().then(done, e => done({ error: String(e) }));
+'@
+        if ($rm.error) { throw "ad blocker removal script failed: $($rm.error)" }
+        if (-not $rm.present -or -not $rm.can -or -not $rm.goneNow) { throw "uBlock Origin could not be removed: $($rm | ConvertTo-Json -Compress)" }
+        Stop-Browser
+        $null = Start-Browser
+        Set-Context 'chrome'
+        Start-Sleep -Seconds 15
+        $rm2 = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const id = "uBlock0@raymondhill.net";
+  return { present: !!(await AddonManager.getAddonByID(id)), flag: Services.prefs.getBoolPref("extensions.installedDistroAddon." + id, null) };
+})().then(done, e => done({ error: String(e) }));
+'@
+        if ($rm2.error) { throw "ad blocker check after restart failed: $($rm2.error)" }
+        $results += "uBlock Origin removal: before restart $($rm | ConvertTo-Json -Compress); after restart $($rm2 | ConvertTo-Json -Compress)"
+        if ($rm2.present) { throw 'uBlock Origin came back after the person removed it and the browser restarted' }
+    }
+    else { Publish-Note warning 'Add-on removal' 'skipped: no profile folder given, a restart cannot be tested' }
+
     Publish-Note notice 'Browser check' ($results -join "`n")
     if ($problems) { throw ($problems -join '; ') }
 }

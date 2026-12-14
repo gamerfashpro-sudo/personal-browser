@@ -136,10 +136,47 @@ jobs:
             exit 1
           }
           ./scripts/ci/webdriver-check.ps1 -Binary "$dir\firefox.exe" -ExpectedVersion $version -ExpectBrand 'Personal Browser' -ExpectLocale ru -ProfileDir "$env:APPDATA\PersonalBrowser\Profile"
+
+          # Update over the existing installation, the way the built-in updater does it: stale program files go away,
+          # the profile stays, and the browser starts again with no arguments (it must find our profile by itself).
+          $profile = "$env:APPDATA\PersonalBrowser\Profile"
+          'keep' | Set-Content "$profile\pb-marker.txt"
+          'old' | Set-Content "$dir\stray-old.dll"
+          New-Item -ItemType Directory -Force "$dir\browser\stray-old" | Out-Null
+          'old' | Set-Content "$dir\browser\stray-old\x.txt"
+          $foreignIni = "$env:APPDATA\Mozilla\Firefox\profiles.ini"
+          $foreignBefore = if (Test-Path $foreignIni) { (Get-Item $foreignIni).LastWriteTimeUtc.Ticks } else { 0 }
+          Get-Process firefox -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
+          Remove-Item "$profile\parent.lock", "$profile\lock" -Force -ErrorAction SilentlyContinue
+          $env:MOZ_HEADLESS = '1'
+          $p2 = Start-Process $env:INSTALLER -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/CLOSEAPPLICATIONS', '/RELAUNCH', "/DIR=$dir" -PassThru
+          # not -Wait: that would also wait for the browser the installer starts again
+          if (-not $p2.WaitForExit(600000)) { Publish-Note error 'Update install' 'the installer did not finish in 10 minutes'; exit 1 }
+          if ($p2.ExitCode -ne 0) { Publish-Note error 'Update install' "exit code $($p2.ExitCode)"; exit 1 }
+          if (Test-Path "$dir\stray-old.dll") { Publish-Note error 'Update install' 'a stale program file was not removed'; exit 1 }
+          if (Test-Path "$dir\browser\stray-old") { Publish-Note error 'Update install' 'a stale program folder was not removed'; exit 1 }
+          if (-not (Test-Path "$dir\firefox.exe") -or -not (Test-Path "$dir\unins000.exe")) { Publish-Note error 'Update install' 'program files are missing after the update'; exit 1 }
+          if (-not (Test-Path "$profile\pb-marker.txt")) { Publish-Note error 'Update install' 'the update removed a file from the profile'; exit 1 }
+          $up = $false
+          for ($i = 0; $i -lt 40 -and -not $up; $i++) {
+            Start-Sleep -Seconds 1
+            $up = [bool](Get-Process firefox -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" }) -and (Test-Path "$profile\parent.lock")
+          }
+          $iniText = if (Test-Path "$env:APPDATA\PersonalBrowser\profiles.ini") { Get-Content "$env:APPDATA\PersonalBrowser\profiles.ini" -Raw } else { '(no profiles.ini)' }
+          $foreignAfter = if (Test-Path $foreignIni) { (Get-Item $foreignIni).LastWriteTimeUtc.Ticks } else { 0 }
+          Get-Process firefox -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Remove-Item Env:MOZ_HEADLESS
+          Publish-Note notice 'Update install' "relaunch without arguments used our profile: $up; profiles.ini of this browser:`n$iniText"
+          if (-not $up) { Publish-Note error 'Update install' 'the browser did not come back on our profile after the update (started without arguments)'; exit 1 }
+          if (Test-Path "$env:APPDATA\PersonalBrowser\Profiles") { Publish-Note error 'Update install' 'the browser created a second profile instead of using ours'; exit 1 }
+          if ($foreignBefore -ne $foreignAfter) { Publish-Note error 'Update install' 'the browser touched the profile list of another Firefox'; exit 1 }
+
           $u = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           Start-Sleep -Seconds 3
           if (Test-Path "$dir\firefox.exe") { Publish-Note error 'Uninstall' "firefox.exe still present, exit code $($u.ExitCode)"; exit 1 }
-          Publish-Note notice 'Installer' 'silent install, browser check and uninstall passed'
+          if (-not (Test-Path "$profile\pb-marker.txt")) { Publish-Note error 'Uninstall' 'uninstall removed profile data'; exit 1 }
+          Publish-Note notice 'Installer' 'silent install, browser check, update in place and uninstall passed (profile kept)'
 
       - name: Check the portable zip layout
         run: |
@@ -178,26 +215,31 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $notes = @"
-          Тестовая сборка. Это ещё не готовый браузер: раскладка окна пока как у Firefox, меняются цвета, формы и шрифты, своя раскладка и стартовая страница в работе.
+          Тестовая сборка, не окончательный браузер. Проект неофициальный и не связан с Mozilla.
 
-          **Что внутри:** Firefox 153 ESR (движок Gecko) без изменений в движке, русский язык и своё название, вертикальные вкладки, шесть стилей оформления (about:config, параметр pb.ui.style: graphite, glass, paper, blueprint, candy, contrast).
+          **Что нового**
+          - Название «Personal Browser» вместо Firefox в интерфейсе, настройках и окне, новый значок программы, логотип на стартовой странице.
+          - Запуск без параметров (значок в панели задач, ссылки, обновление) теперь открывает тот же профиль, что и ярлыки. Профиль лежит в %APPDATA%\PersonalBrowser\Profile и не смешивается с обычным Firefox.
+          - Одна страница настроек: стиль, сон вкладок (время, закреплённые вкладки), обновления. Защита и приватность Firefox открывают наш центр безопасности.
+          - Центр безопасности: дополнительные переключатели защиты, мастер-пароль, запрос пароля при запуске браузера.
+          - Обновления: проверка раз в сутки, загрузка, проверка контрольной суммы, установка поверх старой версии с удалением ненужных файлов программы и перезапуском. Профиль не затрагивается.
+          - Блокировщик: полный uBlock Origin вместо облегчённого, его можно удалить как любое расширение. Облегчённая версия от прошлых сборок удаляется один раз сама.
+          - Браузер больше не подхватывает расширения, которые прописали в системе другие программы (например, Adobe Acrobat), потому что их нельзя было удалить.
 
-          **Защита:** строгая защита от трекеров, только HTTPS, DNS через HTTPS, сигнал GPC, без предзагрузки, без ИИ-чата и рекламы Mozilla. При первом запуске ставится только блокировщик uBlock Origin Lite (с сайта дополнений Mozilla, его можно удалить). Dark Reader, Bitwarden и Gesturefy в сборку не входят: каждое добавляет памяти, ставьте с сайта дополнений Mozilla, если нужны. Подробности в docs/07-bezopasnost.md.
+          **Проверено в сборке:** установка, обновление поверх с сохранением профиля, удаление без потери профиля, запуск без параметров на нашем профиле, значок и описание файла программы, страница настроек, переключатели, запрос мастер-пароля при запуске (с подставным ключом), загрузка обновления с проверкой суммы, удаление блокировщика и его отсутствие после перезапуска.
 
-          **Обновления:** встроенное обновление Firefox отключено. Раз в сутки браузер сам проверяет, вышла ли новая версия в этом репозитории, и показывает панель со ссылкой. Ничего не скачивает и не ставит сам.
-
-          **Чего пока нет или что не проверено:**
-          - Стекло с настоящей прозрачностью работает только с `widget.windows.mica = true` на Windows 11, на реальном компьютере не проверено.
-          - Расширения из Chrome Web Store поставить нельзя (Firefox их не запускает).
-          - Профиль хранится в `%APPDATA%\PersonalBrowser\Profile` (ярлыки запускают браузер с этой папкой), он не пересекается с установленным Firefox.
+          **Не проверено или не так**
+          - Внешний вид на реальном экране смотрела только сборка (снимки без окна на мониторе). Раскладка окна всё ещё близка к Firefox.
+          - Значок в панели задач: если вы закрепляли старый значок, открепите и закрепите заново.
+          - Расходуемая память: без расширений как у обычного Firefox. Полный uBlock Origin добавляет по замеру около 200-260 МБ. Если память важнее, замените его на uBlock Origin Lite на странице расширений.
+          - Своя стартовая страница, рабочие пространства и жесты мышью ещё не сделаны.
           - Защита от фишинга Google (Safe Browsing): $(if ($env:SB_STATE -eq 'with key') { 'включена' } else { 'не включена, нет ключа Google' }).
-          - Установщик без цифровой подписи: Windows SmartScreen может предупредить.
-          - Исполняемый файл пока называется firefox.exe, а значок окна в панели задач может быть прежним.
-          - Память: без расширений браузер расходует столько же, сколько обычный Firefox (замер в docs/11-pamyat.md). Вкладки, которыми не пользовались 20 минут, выгружаются из памяти (параметр pb.sleep.minutes, 0 выключает; не трогаются закреплённые вкладки, вкладки со звуком, видео и звонками). Сколько это экономит, замеряется отдельно: «меньше Firefox» пока не доказано.
+          - Установщик без цифровой подписи: Windows SmartScreen может предупредить. Контрольная сумма из того же релиза защищает от повреждённой загрузки, но не от подмены самого релиза.
+          - Исполняемый файл пока называется firefox.exe. Название «Firefox» заменено в тексте интерфейса, но в редких строках языкового пакета Mozilla оно может остаться.
 
-          **Файлы:** `-setup.exe` ставится без прав администратора и удаляется через «Приложения». `-portable.zip` не ставится: распакуйте и запустите PersonalBrowser.cmd, профиль лежит рядом в папке data. Контрольные суммы в SHA256SUMS.txt.
+          **Файлы:** setup.exe ставится без прав администратора. Portable.zip не ставится: распакуйте и запустите PersonalBrowser.cmd, профиль лежит рядом в папке data, обновление в нём ставится вручную. Контрольные суммы в SHA256SUMS.txt.
 
-          Исходный код наших изменений: https://github.com/$env:GH_REPO/tree/$env:GITHUB_SHA. База: Firefox $((Get-Content config/upstream.json -Raw | ConvertFrom-Json).tag), лицензия MPL 2.0. Сборка неофициальная и не связана с Mozilla.
+          Программа предоставляется как есть. Авторы не отвечают за утечки данных, потерю аккаунтов, паролей и файлов, и любой другой ущерб (подробнее в README). Исходный код наших изменений: https://github.com/$env:GH_REPO/tree/$env:GITHUB_SHA. База: Firefox $((Get-Content config/upstream.json -Raw | ConvertFrom-Json).tag), лицензия MPL 2.0.
           "@
           $notesFile = Join-Path $env:RUNNER_TEMP 'notes.md'
           [IO.File]::WriteAllText($notesFile, ($notes -replace '(?m)^ {10}', ''), (New-Object Text.UTF8Encoding $false))

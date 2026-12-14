@@ -3,9 +3,10 @@
  * Every few minutes tabs that were not used for a while are unloaded (their page is freed from memory, the tab stays
  * in the list and reloads when you open it). The choice of which tabs may sleep is Firefox's own TabUnloader logic:
  * it never touches the selected tab, tabs with sound or video, picture-in-picture, calls (WebRTC), private windows
- * or tabs the page itself marked as not discardable. On top of that pinned and still loading tabs are skipped here.
+ * or tabs the page itself marked as not discardable. On top of that still loading tabs and, unless allowed, pinned tabs are skipped here.
  *
- * Settings (about:config): pb.sleep.minutes (default 20, 0 = off); pb.sleep.checkSeconds (how often to look, default 300,
+ * Settings (page about:pbsettings or about:config): pb.sleep.minutes (default 20, 0 = off); pb.sleep.pinned (default false:
+ * pinned tabs never sleep); pb.sleep.checkSeconds (how often to look, default 300,
  * at least 10; the memory measurement lowers it).
  */
 
@@ -28,6 +29,11 @@ export const PbSleep = {
 
   minutes() {
     return Services.prefs.getIntPref(P + "minutes", 20);
+  },
+
+  // Pinned tabs sleep only when the person allowed it in the settings.
+  sleepPinned() {
+    return Services.prefs.getBoolPref(P + "pinned", false);
   },
 
   checkMs() {
@@ -57,7 +63,7 @@ export const PbSleep = {
           break;
         }
         let tab = info.tab;
-        if (tab.pinned || tab.hasAttribute("busy") || tab.hasAttribute("pending")) {
+        if ((tab.pinned && !this.sleepPinned()) || tab.hasAttribute("busy") || tab.hasAttribute("pending")) {
           continue;
         }
         candidates++;

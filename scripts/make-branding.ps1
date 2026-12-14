@@ -50,4 +50,8 @@ Copy-Item (Join-Path $b 'VisualElements_70.png') $to -Force
 foreach ($ico in 'firefox.ico', 'firefox64.ico', 'document.ico', 'document_pdf.ico', 'newtab.ico', 'newwindow.ico') {
     Copy-Item (Join-Path $b 'pb.ico') (Join-Path $to $ico) -Force
 }
+# Logo and wordmark pictures (start page, about dialog): the unofficial branding ships another product's wordmark.
+$content = Join-Path $to 'content'
+foreach ($f in Get-ChildItem (Join-Path $b 'content') -File) { Copy-Item $f.FullName (Join-Path $content $f.Name) -Force }
 Write-Host "branding created: $to"
+

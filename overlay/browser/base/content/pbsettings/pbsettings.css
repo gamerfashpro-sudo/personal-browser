@@ -1,0 +1,49 @@
+/* Personal Browser - settings page. MIT (own file). Shares pbsecurity.css (colours, rows, buttons). */
+
+main section + section { margin-top: 0; }
+header { margin-bottom: 8px; }
+
+/* style picker: 3 x 2 grid with a colour sample; the chosen one carries the accent bar like the active tab */
+#styles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--pbs-line);
+  border: 1px solid var(--pbs-line);
+  border-radius: var(--pb-radius-panel, 8px);
+  overflow: hidden;
+}
+.style-choice {
+  position: relative;
+  display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center;
+  padding: 14px 16px; min-height: 64px;
+  background: var(--pbs-bg);
+  cursor: pointer;
+  transition: background-color var(--pbs-fast) var(--pbs-ease);
+}
+.style-choice::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: transparent; transition: background-color 200ms var(--pbs-ease); }
+.style-choice:hover { background: color-mix(in srgb, var(--pbs-text) 5%, var(--pbs-bg)); }
+.style-choice:has(input:checked) { background: color-mix(in srgb, var(--pbs-accent) 8%, var(--pbs-bg)); }
+.style-choice:has(input:checked)::before { background: var(--pbs-accent); }
+.style-choice:has(input:focus-visible) { outline: 2px solid var(--pbs-accent); outline-offset: -2px; }
+.style-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.style-sample { grid-row: 1 / span 2; width: 36px; height: 24px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--pbs-text) 28%, transparent); }
+.style-name { font-weight: 600; line-height: 1.25; }
+.style-note { grid-column: 2; color: var(--pbs-muted); font-size: 12px; line-height: 1.3; }
+
+#sleep, #updates { margin-top: 0; }
+#sleep > .trow:first-of-type, #updates > .trow:first-of-type { margin-top: 12px; }
+#sleep .trow:last-of-type, #updates .trow:last-of-type { border-bottom: 1px solid var(--pbs-line); }
+#sleep-minutes { min-width: 9rem; }
+#sleep[data-off="true"] #sleep-minutes, #sleep[data-off="true"] #sleep-pinned { opacity: 0.5; }
+#update-line { margin-bottom: 12px; }
+#update-status { margin: 12px 0 0; }
+#update-status:empty { display: none; }
+#update-status[data-state="error"] { color: var(--pbs-danger); }
+#update-status[data-state="done"] { color: var(--pbs-text); }
+#update-status[data-state="working"]::after { content: ""; display: block; height: 2px; margin-top: 8px; width: 40%; background: var(--pbs-accent); animation: pbs-run 1.1s var(--pbs-ease) infinite alternate; }
+#other-title + .actions { margin-bottom: 12px; }
+
+@media (max-width: 40rem) {
+  #styles { grid-template-columns: repeat(2, 1fr); }
+}

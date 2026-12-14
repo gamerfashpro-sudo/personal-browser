@@ -1,0 +1,63 @@
+diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
+index a9f60388..c9e65486 100644
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -3639,6 +3639,16 @@ pref("intl.locale.requested", "ru");
+ pref("pb.ui.style", "graphite");
+ // Minutes of not using a tab before it is unloaded from memory (0 = never). See PbSleep.sys.mjs.
+ pref("pb.sleep.minutes", 20);
++// Pinned tabs sleep only when the person allows it (page about:pbsettings).
++pref("pb.sleep.pinned", false);
++// Updates of this project: download and verify the installer in the background, install when the person agrees or on quit.
++pref("pb.update.auto", true);
++pref("pb.update.installOnQuit", true);
++// Ask for the primary password when the browser starts (works only when a primary password is set).
++pref("pb.lock.atStart", false);
++// personal-browser: add-ons that other programs register in the Windows registry or in user folders are not loaded
++// (profile 1 + application 4). Without this, e.g. an Acrobat extension appears and cannot be removed.
++pref("extensions.enabledScopes", 5);
+ pref("sidebar.revamp", true);
+ pref("sidebar.verticalTabs", true);
+ // personal-browser: the drag-to-pin promo card shows the Firefox mascot, so it is switched off.
+diff --git a/browser/base/content/utilityOverlay.js b/browser/base/content/utilityOverlay.js
+index bdfabc3f..811f5019 100644
+--- a/browser/base/content/utilityOverlay.js
++++ b/browser/base/content/utilityOverlay.js
+@@ -379,6 +379,23 @@ function openAboutDialog() {
+ }
+ 
+ async function openPreferences(paneID, extraArgs) {
++  // personal-browser: the Settings entry opens our settings page and the privacy pane opens the security center.
++  // Deep links to a sub-section (for example "privacy-reports") still open the original page.
++  {
++    let pbTarget =
++      paneID == "panePrivacy" || paneID == "privacy"
++        ? "about:pbsecurity"
++        : !paneID
++          ? "about:pbsettings"
++          : null;
++    let pbWin = Services.wm.getMostRecentWindow("navigator:browser");
++    if (pbTarget && !extraArgs?.urlParams && pbWin) {
++      pbWin.switchToTabHavingURI(pbTarget, true, {
++        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
++      });
++      return;
++    }
++  }
+   // This function is duplicated from preferences.js.
+   function internalPrefCategoryNameToFriendlyName(aName) {
+     return (aName || "").replace(/^pane./, function (toReplace) {
+diff --git a/browser/base/jar.mn b/browser/base/jar.mn
+index dfa93dcc..d455caff 100644
+--- a/browser/base/jar.mn
++++ b/browser/base/jar.mn
+@@ -35,6 +35,9 @@ browser.jar:
+         content/browser/pbsecurity/pbsecurity.css     (content/pbsecurity/pbsecurity.css)
+         content/browser/pbsecurity/pbsecurity-host.js (content/pbsecurity/pbsecurity-host.js)
+         content/browser/pbsecurity/pbsecurity.js      (content/pbsecurity/pbsecurity.js)
++        content/browser/pbsettings/pbsettings.html    (content/pbsettings/pbsettings.html)
++        content/browser/pbsettings/pbsettings.css     (content/pbsettings/pbsettings.css)
++        content/browser/pbsettings/pbsettings.js      (content/pbsettings/pbsettings.js)
+         content/browser/browser.js                    (content/browser.js)
+ *       content/browser/browser.xhtml                 (content/browser.xhtml)
+         content/browser/browser-a11yUtils.js          (content/browser-a11yUtils.js)

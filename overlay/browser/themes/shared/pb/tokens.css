@@ -1,6 +1,6 @@
 /* Design tokens of the browser (temporary name: personal-browser).
  * Source of truth for colors, shape, density and motion. Component styles must read
- * these variables instead of hard-coding values. See docs/04-dizain-sistema.md. */
+ * these variables instead of hard-coding values. See docs/obzor.md. */
 
 :root {
   /* Color: surfaces, text, accent. light-dark() follows the active browser theme. */
