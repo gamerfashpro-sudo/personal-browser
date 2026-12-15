@@ -92,16 +92,19 @@ def va_of_off(off):
 
 
 def find_struct(vendor, name, remoting):
-    """Offsets where three consecutive pointers lead to the given strings."""
-    vendors = {va_of_off(o) for o in literals(vendor)}
-    names = {va_of_off(o) for o in literals(name)}
-    remotes = {va_of_off(o) for o in literals(remoting)}
-    found = []
-    for off in range(0, len(data) - 24, 8):
-        a, b, c = struct.unpack_from('<QQQ', data, off)
-        if a in vendors and b in names and c in remotes:
-            found.append(off)
-    return found
+    """Offsets of the structure: its application ID is referenced by the 6th pointer, and the first three
+    pointers lead to the given strings (they may point into the middle of a longer string)."""
+    out = []
+    for id_off in literals(WANTED_ID):
+        id_va = va_of_off(id_off)
+        for off in range(40, len(data) - 8, 8):
+            if struct.unpack_from('<Q', data, off)[0] != id_va:
+                continue
+            base = off - 40
+            ptrs = struct.unpack_from('<QQQ', data, base)
+            if (cstring(ptrs[0]), cstring(ptrs[1]), cstring(ptrs[2])) == (vendor, name, remoting):
+                out.append(base)
+    return out
 
 
 WANTED_ID = b'{ec8030f7-c20a-464f-9b0e-13a3a9e97384}'
@@ -115,6 +118,13 @@ for off in range(0, len(data) - 48, 8):
 
 hits = find_struct(b'Mozilla', b'Firefox', b'firefox')
 if len(hits) != 1:
+    for id_off in literals(WANTED_ID):
+        id_va = va_of_off(id_off)
+        refs = [off for off in range(0, len(data) - 8, 8) if struct.unpack_from('<Q', data, off)[0] == id_va]
+        print('patch-appdata: id literal at file offset 0x%x (va 0x%x), referenced from %s' % (id_off, id_va, ['0x%x' % r for r in refs]))
+        for r in refs[:3]:
+            print('  slots before/after the reference: %s' % [cstring(x) for x in struct.unpack_from('<QQQQQQQ', data, max(r - 40, 0))])
+    print('patch-appdata: image base 0x%x, sections %s' % (image_base, ['(vsize 0x%x rva 0x%x raw 0x%x at 0x%x)' % x for x in sections]))
     fail('expected exactly one application data structure, found %d' % len(hits))
 base = hits[0]
 ptrs = struct.unpack_from('<QQQQQQQ', data, base)
