@@ -898,11 +898,11 @@ const done = arguments[arguments.length - 1];
         if ($pg.tiles -ne 7) { throw "${addr} shows $($pg.tiles) shortcuts, expected 7" }
         if ($pg.art -lt 3 -or $pg.artShown -lt 3) { throw "${addr}: site pictures art=$($pg.art) shown=$($pg.artShown), expected at least 3" }
         if ($pg.clock -notmatch '^\d{2}:\d{2}$') { throw "$addr clock reads '$($pg.clock)'" }
-        if (-not $pg.engine) { Publish-Note warning 'Start page' "${addr} does not name the search engine (search service not ready in this run?)" }
+        if (-not $pg.engine) { throw "${addr} does not name the search engine (page error: '$($sp.diag.pageError)')" }
         if ($pg.branded) { throw "$addr mentions Firefox, Mozilla or Nightly" }
         if ($pg.mozillaPicture) { throw "$addr shows a Mozilla picture" }
     }
-    if ($sp.newTabCommand.error -or $sp.newTabCommand.uri -ne 'about:newtab' -or -not $sp.newTabCommand.ours) { Publish-Note warning 'Start page' "the new tab command did not land on our page: $($sp.newTabCommand | ConvertTo-Json -Compress)" }
+    if ($sp.newTabCommand.error -or $sp.newTabCommand.uri -ne 'about:newtab' -or -not $sp.newTabCommand.ours) { throw "the new tab command did not land on our page: $($sp.newTabCommand | ConvertTo-Json -Compress)" }
     if ($sp.resolve.site -ne '{"url":"https://example.org/"}') { throw "typed site resolves to $($sp.resolve.site)" }
     if ($sp.resolve.words -notlike '{"search":*') { throw "typed words resolve to $($sp.resolve.words)" }
     foreach ($bad in 'script', 'data', 'file') { if ($sp.resolve.$bad -notlike '{"search":*') { throw "an address of kind '$bad' would be opened: $($sp.resolve.$bad)" } }
@@ -911,7 +911,8 @@ const done = arguments[arguments.length - 1];
     if (@($sp.opened | Where-Object { $_[0] -like 'https://example.org/*' }).Count -lt 1) { throw "typing a site address did not open it: $($sp.opened | ConvertTo-Json -Compress)" }
     if (@($sp.opened | Where-Object { $_[0] -like 'https://ru.wikipedia.org/*' }).Count -lt 1) { throw "clicking the first shortcut did not open it: $($sp.opened | ConvertTo-Json -Compress)" }
     if ($sp.submitScript -like 'url:*') { throw "a javascript: line was opened as an address: $($sp.submitScript)" }
-    if ($sp.submitWords -notlike 'search:*') { Publish-Note warning 'Start page' "a typed phrase did not turn into a search: '$($sp.submitWords)' (search service not ready in this run?)" }
+    if ($sp.submitWords -notlike 'search:https://*q=hello*world*' -and $sp.submitWords -notlike 'search:https://*hello*world*') { throw "a typed phrase did not turn into a search address: '$($sp.submitWords)' (page error: '$($sp.diag.pageError)')" }
+    if (-not $sp.diag.page.def -or $sp.diag.page.n -lt 1) { throw "the search module does not answer inside the page: $($sp.diag.page | ConvertTo-Json -Compress)" }
     if ($sp.badAddCount -ne $sp.before -or -not $sp.badAddError) { throw 'a javascript: address was accepted as a shortcut' }
     if ($sp.afterAdd -ne $sp.before + 1 -or -not $sp.stored) { throw "a shortcut was not added: $($sp.before) -> $($sp.afterAdd), stored=$($sp.stored)" }
     if ($sp.afterRemove -ne $sp.before) { throw "a shortcut was not removed: $($sp.afterRemove)" }

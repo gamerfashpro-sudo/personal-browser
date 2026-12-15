@@ -22,6 +22,24 @@ const art = new Map();
 const $ = id => document.getElementById(id);
 const browserWindow = () => Services.wm.getMostRecentWindow("navigator:browser");
 
+// Firefox 153 has no Services.search: the search service is a module.
+const getSearch = () => ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs").SearchService;
+
+// True when the browser already saved an icon for this site. Without one the page-icon: address would show
+// the plain globe, which is nearly invisible on a dark tile, so such tiles keep their letter.
+async function hasSavedIcon(url) {
+  try {
+    const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+    return !!(await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(url)));
+  } catch (e) {
+    return false;
+  }
+}
+
+function noteSearchError(e) {
+  document.documentElement.dataset.searchError = String(e).slice(0, 200);
+}
+
 // ---------- pure helpers ----------
 
 // Only web pages and about: pages may be opened from here: the page is privileged, so a typed or stored
@@ -142,13 +160,18 @@ function makeTile(item, onRemove) {
     icon.classList.add("art");
   }
   img.addEventListener("load", () => { img.hidden = false; icon.querySelector(".letter").hidden = true; });
+  const savedIcon = () => hasSavedIcon(item.url).then(ok => { if (ok) { img.src = "page-icon:" + item.url; } });
   img.addEventListener("error", () => {
-    if (img.src != "page-icon:" + item.url) {
+    if (icon.classList.contains("art")) {
       icon.classList.remove("art");
-      img.src = "page-icon:" + item.url;
+      savedIcon();
     }
   });
-  img.src = picture || "page-icon:" + item.url;
+  if (picture) {
+    img.src = picture;
+  } else {
+    savedIcon();
+  }
   icon.append(img);
   a.append(icon, el("span", "label", labelOf(item)));
   a.addEventListener("click", event => {
@@ -212,11 +235,13 @@ function showTime() {
 
 async function showEngine() {
   try {
-    await Services.search.init();
-    const engine = await Services.search.getDefault();
+    const search = getSearch();
+    await search.init();
+    const engine = await search.getDefault();
     $("engine").textContent = engine.name;
     $("q").placeholder = "Поиск в " + engine.name + " или адрес";
   } catch (e) {
+    noteSearchError(e);
     $("engine").textContent = "";
   }
 }
@@ -231,13 +256,15 @@ async function submitSearch(text) {
     return "url:" + what.url;
   }
   try {
-    await Services.search.init();
-    const engine = await Services.search.getDefault();
+    const search = getSearch();
+    await search.init();
+    const engine = await search.getDefault();
     const submission = engine.getSubmission(what.search);
     openUrl(submission.uri.spec, submission.postData);
     return "search:" + submission.uri.spec;
   } catch (e) {
     console.error("PbStart: search failed", e);
+    noteSearchError(e);
     return "error";
   }
 }
