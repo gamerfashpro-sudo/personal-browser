@@ -1,0 +1,72 @@
+# Fast loop for the app-data patch of firefox.exe: takes the portable build of an earlier "Build and release" run,
+# patches its firefox.exe and checks where a start without arguments keeps its profile.
+# The build run id is read from scripts/ci/installer-run-id.txt.
+name: Check the app-data patch
+
+on:
+  push:
+    branches: [stage-3]
+    paths:
+      - '.github/workflows/appdata-test.yml'
+      - 'scripts/ci/appdata-test.ps1'
+      - 'scripts/ci/patch-appdata.py'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: appdata-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appdata:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the portable build of an earlier run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          . ./scripts/ci/common.ps1
+          $id = (Get-Content scripts/ci/installer-run-id.txt -Raw).Trim()
+          gh run download $id -n build-output -D dl
+          if ($LASTEXITCODE -ne 0) { Publish-Note error 'Download' "no build-output for run $id (expired after 3 days?)"; exit 1 }
+          $zip = Get-ChildItem dl -Filter '*-portable.zip' | Select-Object -First 1
+          if (-not $zip) { Publish-Note error 'Download' 'no portable zip in build-output'; exit 1 }
+          Expand-Archive $zip.FullName pb
+          "APP=$((Resolve-Path 'pb\PersonalBrowser\app').Path)" >> $env:GITHUB_ENV
+
+      - name: Patch and check
+        run: |
+          . ./scripts/ci/common.ps1
+          New-Item -ItemType Directory -Force out | Out-Null
+          $version = (Select-String -Path "$env:APP\application.ini" -Pattern '^Version=(.+)$').Matches[0].Groups[1].Value
+          ./scripts/ci/appdata-test.ps1 -App $env:APP -Version $version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Publish snapshots to ci-results branch
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          $pngs = Get-ChildItem out -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $pngs) { Write-Host 'no snapshots'; exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'results'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item $pngs.FullName $dir
+          "appdata test run=$env:GITHUB_RUN_ID commit=$env:GITHUB_SHA" | Set-Content (Join-Path $dir 'INFO.txt')
+          git -C $dir init -q -b ci-results
+          git -C $dir config user.name 'ci'
+          git -C $dir config user.email 'ci@users.noreply.github.com'
+          git -C $dir add -A
+          git -C $dir commit -q -m "Snapshots of app-data test run $env:GITHUB_RUN_ID"
+          git -C $dir push --force "https://x-access-token:$($env:TOKEN)@github.com/$($env:REPO).git" ci-results
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning title=Snapshots::push to ci-results failed'; exit 0 }

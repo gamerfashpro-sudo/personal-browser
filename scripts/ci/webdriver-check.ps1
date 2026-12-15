@@ -7,7 +7,8 @@ param(
     [string]$ExpectBrand = '',
     [string]$ExpectLocale = '',
     [string]$ProfileDir = '',
-    [string]$ShotPrefix = 'window'
+    [string]$ShotPrefix = 'window',
+    [switch]$ExpectOwnAppData
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/common.ps1"
@@ -792,12 +793,15 @@ const done = arguments[arguments.length - 1];
     brand: bundle.GetStringFromName("brandFullName"),
     profD: Services.dirsvc.get("ProfD", Ci.nsIFile).path,
     appData: Services.dirsvc.get("UAppData", Ci.nsIFile).path,
+    taskbarGroup: (() => { try { return Cc["@mozilla.org/windows-taskbar;1"].getService(Ci.nsIWinTaskbar).defaultGroupId; } catch (e) { return "error " + e; } })(),
     policies,
   };
 })().then(done, e => done({ error: String(e) }));
 '@
     if ($id.error) { throw "identity script failed: $($id.error)" }
     $results += "identity: name=$($id.name) locale=$($id.locale) requested=$($id.requested -join ',') brand='$($id.brand)'"
+    Publish-Note notice 'App data' "name=$($id.name) vendor='$($id.vendor)' appData=$($id.appData) profile=$($id.profD) taskbarGroup=$($id.taskbarGroup)"
+    if ($ExpectOwnAppData -and $id.appData -notlike '*\PersonalBrowser') { throw "app data folder is $($id.appData), not our own PersonalBrowser folder" }
     $results += "defaultRequestedPref=$($id.defaultRequestedPref) availableLocales=$($id.available -join ',')"
     $results += "langpacks=" + (($id.langpacks | ForEach-Object { "$($_.id) active=$($_.active) appDisabled=$($_.appDisabled) userDisabled=$($_.userDisabled) signed=$($_.signed)" }) -join ' | ')
     $results += "policies=$($id.policies -join ',')"
