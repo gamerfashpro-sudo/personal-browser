@@ -1,4 +1,5 @@
-/* Personal Browser - security center and settings: registers about:pbsecurity, about:pbsettings and a toolbar button;
+/* Personal Browser - security center, settings and start page: registers about:pbsecurity, about:pbsettings, about:pbstart
+ * (and takes over about:newtab and about:home) and a toolbar button;
  * asks for the primary password at start when the person asked for that. MIT (own file).
  * The page itself is chrome://browser/content/pbsecurity/pbsecurity.html (same way about:policies works:
  * ALLOW_SCRIPT | IS_SECURE_CHROME_UI, loaded in the parent process). */
@@ -20,6 +21,27 @@ const PAGES = [
     page: "chrome://browser/content/pbsettings/pbsettings.html",
     classId: Components.ID("{b1c5f0a2-6d83-4f1e-9c70-3a2e5d9b7f14}"),
     desc: "Personal Browser settings",
+  },
+  // The start page is also the new tab page and the home page: the contracts of about:newtab and about:home are
+  // taken over, so every place that opens "about:newtab" or "about:home" (new tab button, Ctrl+T, home button,
+  // restored tabs) shows it.
+  {
+    what: "pbstart",
+    page: "chrome://browser/content/pbstart/pbstart.html",
+    classId: Components.ID("{d6244b40-8ded-47a0-af20-1322399a3f54}"),
+    desc: "Personal Browser start page",
+  },
+  {
+    what: "newtab",
+    page: "chrome://browser/content/pbstart/pbstart.html",
+    classId: Components.ID("{8d76c1d7-8706-488e-ba01-144dede3f1e1}"),
+    desc: "Personal Browser new tab page",
+  },
+  {
+    what: "home",
+    page: "chrome://browser/content/pbstart/pbstart.html",
+    classId: Components.ID("{2a275067-4be5-4db6-b915-af002ac0d25d}"),
+    desc: "Personal Browser home page",
   },
 ];
 
@@ -62,7 +84,7 @@ export const PbSecurity = {
   _registered: false,
   _button: false,
 
-  // Registers about:pbsecurity and about:pbsettings. Runs before the first window so a restored tab with
+  // Registers the about pages. Runs before the first window so a restored tab with
   // these addresses works. Then asks for the primary password when the person asked for that.
   init() {
     if (this._registered) {

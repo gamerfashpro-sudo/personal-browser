@@ -1,0 +1,111 @@
+/* Personal Browser - start page. MIT (own file). Colours, type and radii come from the active style
+ * (tokens.css / styles.css through pbsecurity.css); the one memorable thing is the accent bar of the active tab,
+ * used here on the focused search field and on the tile under the pointer. */
+
+main { max-width: 46rem; padding: 64px 16px 96px; }
+
+.when { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 24px; }
+.clock {
+  font-size: clamp(56px, 11vw, 84px);
+  line-height: 1;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.date { font-size: 16px; color: var(--pbs-muted); }
+
+.search {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  min-height: 52px; padding: 0 16px;
+  background: var(--pbs-surface);
+  border: 1px solid var(--pbs-line);
+  border-radius: var(--pb-radius-panel, 8px);
+  transition: box-shadow 200ms var(--pbs-ease), border-color var(--pbs-fast) var(--pbs-ease);
+}
+.search:hover { border-color: color-mix(in srgb, var(--pbs-text) 36%, var(--pbs-line)); }
+.search:focus-within { border-color: var(--pbs-accent); box-shadow: inset 0 3px 0 var(--pbs-accent); }
+.search-icon { flex: none; color: var(--pbs-muted); }
+.search input {
+  flex: 1; min-width: 0; height: 50px;
+  padding: 0; border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 16px; color: var(--pbs-text);
+}
+.search input::placeholder { color: var(--pbs-muted); opacity: 1; }
+.engine { flex: none; font-size: 12px; color: var(--pbs-muted); }
+
+section { margin-top: 40px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.head h2 { margin: 0; }
+.textbtn {
+  padding: 4px 8px; margin: 0 -8px;
+  border: 0; border-radius: var(--pbs-radius); background: transparent;
+  font: inherit; font-size: 13px; color: var(--pbs-muted); cursor: pointer;
+  transition: color var(--pbs-fast) var(--pbs-ease), background-color var(--pbs-fast) var(--pbs-ease);
+}
+.textbtn:hover { color: var(--pbs-text); background: color-mix(in srgb, var(--pbs-text) 7%, transparent); }
+.textbtn.strong { color: var(--pbs-text); font-weight: 600; }
+.textbtn:focus-visible, .tile:focus-visible { outline: 2px solid var(--pbs-accent); outline-offset: 2px; }
+
+.tiles {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 4px; margin: 0; padding: 0; list-style: none;
+}
+.tiles li { position: relative; }
+.tile {
+  display: grid; justify-items: center; align-content: start; gap: 8px;
+  min-height: 96px; padding: 14px 4px 10px;
+  border-radius: var(--pb-radius-panel, 8px);
+  color: var(--pbs-text); text-decoration: none;
+  transition: background-color var(--pbs-fast) var(--pbs-ease), box-shadow 200ms var(--pbs-ease);
+}
+.tile:hover { background: color-mix(in srgb, var(--pbs-text) 6%, transparent); box-shadow: inset 0 3px 0 var(--pbs-accent); }
+.icon {
+  position: relative; display: grid; place-items: center;
+  width: 48px; height: 48px; overflow: hidden;
+  border-radius: var(--pb-radius-control, 4px);
+  background: color-mix(in srgb, var(--pbs-accent) 13%, var(--pbs-surface));
+  border: 1px solid color-mix(in srgb, var(--pbs-text) 14%, transparent);
+}
+.icon .letter { font-size: 20px; font-weight: 600; line-height: 1; }
+.icon img { position: absolute; inset: 0; margin: auto; width: 28px; height: 28px; border-radius: 2px; }
+.icon.art { border-color: transparent; }
+.icon.art img { inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.icon img[hidden] { display: none; }
+.label {
+  max-width: 100%; text-align: center; font-size: 12px; line-height: 1.3; color: var(--pbs-muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.tile:hover .label { color: var(--pbs-text); }
+
+/* edit mode */
+.remove {
+  position: absolute; top: 6px; right: 6px; display: none;
+  width: 22px; height: 22px; padding: 0; place-items: center;
+  border: 1px solid var(--pbs-line); border-radius: 50%;
+  background: var(--pbs-surface); color: var(--pbs-text); font: inherit; font-size: 14px; line-height: 1; cursor: pointer;
+}
+.remove:hover { border-color: var(--pbs-danger); color: var(--pbs-danger); }
+.remove:focus-visible { outline: 2px solid var(--pbs-accent); outline-offset: 2px; }
+[data-editing="true"] #tiles .remove { display: grid; }
+[data-editing="true"] #tiles .tile { pointer-events: none; }
+
+.add { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--pbs-line); }
+.add[hidden] { display: none; }
+.add label { display: grid; gap: 4px; font-size: 12px; color: var(--pbs-muted); }
+.add input {
+  height: 36px; padding: 0 10px; border: 1px solid var(--pbs-line); border-radius: var(--pbs-radius);
+  background: var(--pbs-surface); color: var(--pbs-text); font: inherit; font-size: 14px;
+}
+.add input:focus { outline: 2px solid var(--pbs-accent); outline-offset: -1px; }
+.add .textbtn { justify-self: start; margin: 0; }
+.add p { grid-column: 1 / -1; margin: 0; min-height: 1.4em; }
+#add-error { color: var(--pbs-danger); }
+
+@media (max-width: 40rem) {
+  main { padding-top: 40px; }
+  .add { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

@@ -1,8 +1,8 @@
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index a9f60388..c9e65486 100644
+index a9f60388..605e08ce 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -3639,6 +3639,16 @@ pref("intl.locale.requested", "ru");
+@@ -3639,6 +3639,18 @@ pref("intl.locale.requested", "ru");
  pref("pb.ui.style", "graphite");
  // Minutes of not using a tab before it is unloaded from memory (0 = never). See PbSleep.sys.mjs.
  pref("pb.sleep.minutes", 20);
@@ -13,6 +13,8 @@ index a9f60388..c9e65486 100644
 +pref("pb.update.installOnQuit", true);
 +// Ask for the primary password when the browser starts (works only when a primary password is set).
 +pref("pb.lock.atStart", false);
++// personal-browser: the start page (about:pbstart) answers for about:newtab and about:home; no hidden pre-loaded copy of it.
++pref("browser.newtab.preload", false);
 +// personal-browser: add-ons that other programs register in the Windows registry or in user folders are not loaded
 +// (profile 1 + application 4). Without this, e.g. an Acrobat extension appears and cannot be removed.
 +pref("extensions.enabledScopes", 5);
@@ -48,16 +50,19 @@ index bdfabc3f..811f5019 100644
    function internalPrefCategoryNameToFriendlyName(aName) {
      return (aName || "").replace(/^pane./, function (toReplace) {
 diff --git a/browser/base/jar.mn b/browser/base/jar.mn
-index dfa93dcc..d455caff 100644
+index dfa93dcc..ce3e8fc0 100644
 --- a/browser/base/jar.mn
 +++ b/browser/base/jar.mn
-@@ -35,6 +35,9 @@ browser.jar:
+@@ -35,6 +35,12 @@ browser.jar:
          content/browser/pbsecurity/pbsecurity.css     (content/pbsecurity/pbsecurity.css)
          content/browser/pbsecurity/pbsecurity-host.js (content/pbsecurity/pbsecurity-host.js)
          content/browser/pbsecurity/pbsecurity.js      (content/pbsecurity/pbsecurity.js)
 +        content/browser/pbsettings/pbsettings.html    (content/pbsettings/pbsettings.html)
 +        content/browser/pbsettings/pbsettings.css     (content/pbsettings/pbsettings.css)
 +        content/browser/pbsettings/pbsettings.js      (content/pbsettings/pbsettings.js)
++        content/browser/pbstart/pbstart.html          (content/pbstart/pbstart.html)
++        content/browser/pbstart/pbstart.css           (content/pbstart/pbstart.css)
++        content/browser/pbstart/pbstart.js            (content/pbstart/pbstart.js)
          content/browser/browser.js                    (content/browser.js)
  *       content/browser/browser.xhtml                 (content/browser.xhtml)
          content/browser/browser-a11yUtils.js          (content/browser-a11yUtils.js)

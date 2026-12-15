@@ -761,18 +761,135 @@ const done = arguments[arguments.length - 1];
         if ($http) { Stop-Process -Id $http.Id -Force -ErrorAction SilentlyContinue }
     }
 
-    # Start page picture (the automation driver switches the start page off; turn it on to look at it). A picture, not a pass criterion.
-    try {
-        Invoke-Chrome 'Services.prefs.setBoolPref("browser.newtabpage.enabled", true); return true;' | Out-Null
-        Set-Context 'content'
-        Invoke-RestMethod "$($script:session)/url" -Method Post -Body (@{ url = 'about:newtab' } | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 60 | Out-Null
-        Start-Sleep -Seconds 8
-        $np = (Invoke-RestMethod "$($script:session)/screenshot" -TimeoutSec 60).value
-        [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\$ShotPrefix-startpage.png"), [Convert]::FromBase64String($np))
-        $results += 'start page picture saved'
+    # Start page: about:newtab and about:home are answered by our page (about:pbstart); it must render, show the
+    # shortcuts with pictures, accept a new shortcut, and open only web / about addresses.
+    $spRaw = Invoke-ChromeAsync @'
+const done = arguments[arguments.length - 1];
+(async () => {
+  const sleep = ms => new Promise(r => window.setTimeout(r, ms));
+  const waitFor = async (fn, ms = 15000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch (e) {} await sleep(200); }
+    return null;
+  };
+  const shot = () => {
+    const c = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    c.getContext("2d").drawWindow(window, 0, 0, c.width, c.height, "rgb(128,128,128)");
+    return c.toDataURL("image/png");
+  };
+  const out = { pages: {} };
+  for (const addr of ["about:newtab", "about:home", "about:pbstart"]) {
+    const tab = gBrowser.addTrustedTab(addr);
+    gBrowser.selectedTab = tab;
+    const doc = await waitFor(() => { const d = gBrowser.selectedBrowser.contentDocument; return d && d.documentElement.dataset.ready == "true" && d; }, 25000);
+    const r = { loaded: !!doc };
+    if (doc) {
+      await sleep(1500);
+      r.system = doc.nodePrincipal.isSystemPrincipal;
+      r.title = doc.title;
+      r.tiles = doc.querySelectorAll("#tiles li").length;
+      r.art = doc.querySelectorAll("#tiles .icon.art").length;
+      r.artShown = [...doc.querySelectorAll("#tiles .icon.art img")].filter(i => !i.hidden && i.naturalWidth > 0).length;
+      r.clock = doc.getElementById("clock").textContent;
+      r.engine = doc.getElementById("engine").textContent;
+      r.placeholder = doc.getElementById("q").placeholder;
+      r.branded = /Firefox|Mozilla|Nightly/i.test(doc.body.textContent);
+      r.mozillaPicture = [...doc.querySelectorAll("#tiles img")].some(i => /mozilla|firefox/i.test(i.src));
+    } else {
+      r.html = String(gBrowser.selectedBrowser.contentDocument?.documentElement?.outerHTML).slice(0, 300);
     }
-    catch { Publish-Note warning 'Start page picture' "$_" }
-    finally { try { Set-Context 'chrome' } catch {} }
+    out.pages[addr] = r;
+    if (addr == "about:newtab" && doc) {
+      out.png = shot();
+      const w = doc.defaultView;
+      const P = w.PbStart;
+      out.resolve = {
+        site: JSON.stringify(P.resolveInput("example.org")),
+        words: JSON.stringify(P.resolveInput("hello world")),
+        script: JSON.stringify(P.resolveInput("javascript:alert(1)")),
+        data: JSON.stringify(P.resolveInput("data:text/html,x")),
+        file: JSON.stringify(P.resolveInput("file:///c:/x")),
+        about: JSON.stringify(P.resolveInput("about:config")),
+        empty: JSON.stringify(P.resolveInput("   ")),
+      };
+      // opening goes through the browser window: record instead of loading anything
+      const win = Services.wm.getMostRecentWindow("navigator:browser");
+      const original = win.openTrustedLinkIn;
+      const opened = [];
+      win.openTrustedLinkIn = (u, where) => { opened.push([u, where]); };
+      out.submitWords = await P.submitSearch("hello world");
+      out.submitSite = await P.submitSearch("example.org");
+      out.submitScript = await P.submitSearch("javascript:alert(1)");
+      doc.querySelector("#tiles a.tile").click();
+      win.openTrustedLinkIn = original;
+      out.opened = opened;
+
+      // add and remove a shortcut
+      const before = doc.querySelectorAll("#tiles li").length;
+      doc.getElementById("edit").click();
+      doc.getElementById("add-url").value = "javascript:alert(1)";
+      doc.getElementById("add").requestSubmit();
+      out.badAddError = doc.getElementById("add-error").textContent;
+      out.badAddCount = doc.querySelectorAll("#tiles li").length;
+      doc.getElementById("add-url").value = "example.org";
+      doc.getElementById("add-title").value = "Пример";
+      doc.getElementById("add").requestSubmit();
+      out.afterAdd = doc.querySelectorAll("#tiles li").length;
+      out.stored = Services.prefs.getStringPref("pb.start.shortcuts", "").includes("example.org");
+      doc.querySelector("#tiles li:last-child .remove").click();
+      out.afterRemove = doc.querySelectorAll("#tiles li").length;
+      out.before = before;
+      doc.getElementById("reset").click();
+      out.afterReset = doc.querySelectorAll("#tiles li").length;
+      out.resetCleared = !Services.prefs.prefHasUserValue("pb.start.shortcuts");
+      doc.getElementById("edit").click();
+    }
+    gBrowser.removeTab(tab);
+  }
+  // the new tab command itself (Ctrl+T) must land on our page too
+  try {
+    BrowserCommands.openTab();
+    const t = gBrowser.selectedTab;
+    const d = await waitFor(() => { const x = gBrowser.selectedBrowser.contentDocument; return x && x.documentElement.dataset.ready == "true" && x; }, 15000);
+    out.newTabCommand = { uri: gBrowser.selectedBrowser.currentURI.spec, ours: !!d };
+    gBrowser.removeTab(t);
+  } catch (e) { out.newTabCommand = { error: String(e) }; }
+  return out;
+})().then(r => done(JSON.stringify(r)), e => done(JSON.stringify({ error: String(e), stack: String(e.stack).slice(0, 400) })));
+'@
+    if (-not $spRaw) { throw 'start page script returned nothing' }
+    $sp = $spRaw | ConvertFrom-Json
+    if ($sp.error) { throw "start page script failed: $($sp.error) $($sp.stack)" }
+    if ($sp.png) { [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\startpage.png"), [Convert]::FromBase64String($sp.png.Substring($sp.png.IndexOf(',') + 1))) }
+    $results += "start page: $($sp.pages | ConvertTo-Json -Compress -Depth 4)"
+    $results += "start page behaviour: resolve=$($sp.resolve | ConvertTo-Json -Compress) opened=$($sp.opened | ConvertTo-Json -Compress) submit=[$($sp.submitWords)] [$($sp.submitSite)] [$($sp.submitScript)] add: before=$($sp.before) bad=$($sp.badAddCount) '$($sp.badAddError)' added=$($sp.afterAdd) stored=$($sp.stored) removed=$($sp.afterRemove) reset=$($sp.afterReset)/$($sp.resetCleared)"
+    foreach ($addr in 'about:newtab', 'about:home', 'about:pbstart') {
+        $pg = $sp.pages.$addr
+        if (-not $pg.loaded) { throw "$addr did not render our start page: $($pg.html)" }
+        if (-not $pg.system) { throw "$addr is not a privileged (chrome) page" }
+        if ($pg.title -ne 'Новая вкладка') { throw "$addr title is '$($pg.title)'" }
+        if ($pg.tiles -ne 7) { throw "${addr} shows $($pg.tiles) shortcuts, expected 7" }
+        if ($pg.art -lt 3 -or $pg.artShown -lt 3) { throw "${addr}: site pictures art=$($pg.art) shown=$($pg.artShown), expected at least 3" }
+        if ($pg.clock -notmatch '^\d{2}:\d{2}$') { throw "$addr clock reads '$($pg.clock)'" }
+        if (-not $pg.engine) { Publish-Note warning 'Start page' "${addr} does not name the search engine (search service not ready in this run?)" }
+        if ($pg.branded) { throw "$addr mentions Firefox, Mozilla or Nightly" }
+        if ($pg.mozillaPicture) { throw "$addr shows a Mozilla picture" }
+    }
+    if ($sp.newTabCommand.error -or $sp.newTabCommand.uri -ne 'about:newtab' -or -not $sp.newTabCommand.ours) { Publish-Note warning 'Start page' "the new tab command did not land on our page: $($sp.newTabCommand | ConvertTo-Json -Compress)" }
+    if ($sp.resolve.site -ne '{"url":"https://example.org/"}') { throw "typed site resolves to $($sp.resolve.site)" }
+    if ($sp.resolve.words -notlike '{"search":*') { throw "typed words resolve to $($sp.resolve.words)" }
+    foreach ($bad in 'script', 'data', 'file') { if ($sp.resolve.$bad -notlike '{"search":*') { throw "an address of kind '$bad' would be opened: $($sp.resolve.$bad)" } }
+    if ($sp.resolve.empty -ne 'null') { throw "an empty line resolves to $($sp.resolve.empty)" }
+    if (@($sp.opened | Where-Object { $_[0] -notmatch '^(https?:|about:)' }).Count -gt 0) { throw "something other than a web or about address was opened: $($sp.opened | ConvertTo-Json -Compress)" }
+    if (@($sp.opened | Where-Object { $_[0] -like 'https://example.org/*' }).Count -lt 1) { throw "typing a site address did not open it: $($sp.opened | ConvertTo-Json -Compress)" }
+    if (@($sp.opened | Where-Object { $_[0] -like 'https://ru.wikipedia.org/*' }).Count -lt 1) { throw "clicking the first shortcut did not open it: $($sp.opened | ConvertTo-Json -Compress)" }
+    if ($sp.submitScript -like 'url:*') { throw "a javascript: line was opened as an address: $($sp.submitScript)" }
+    if ($sp.submitWords -notlike 'search:*') { Publish-Note warning 'Start page' "a typed phrase did not turn into a search: '$($sp.submitWords)' (search service not ready in this run?)" }
+    if ($sp.badAddCount -ne $sp.before -or -not $sp.badAddError) { throw 'a javascript: address was accepted as a shortcut' }
+    if ($sp.afterAdd -ne $sp.before + 1 -or -not $sp.stored) { throw "a shortcut was not added: $($sp.before) -> $($sp.afterAdd), stored=$($sp.stored)" }
+    if ($sp.afterRemove -ne $sp.before) { throw "a shortcut was not removed: $($sp.afterRemove)" }
+    if ($sp.afterReset -ne 7 -or -not $sp.resetCleared) { throw "reset left $($sp.afterReset) shortcuts, cleared=$($sp.resetCleared)" }
 
     $id = Invoke-ChromeAsync @'
 const done = arguments[arguments.length - 1];

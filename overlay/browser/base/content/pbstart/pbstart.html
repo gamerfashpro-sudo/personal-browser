@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Personal Browser - start page (about:pbstart), also the new tab page. MIT (own file). -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src chrome:; img-src chrome: page-icon: data:; object-src 'none'" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Новая вкладка</title>
+    <link rel="stylesheet" href="chrome://browser/skin/pb/tokens.css" />
+    <link rel="stylesheet" href="chrome://browser/skin/pb/styles.css" />
+    <link rel="stylesheet" href="chrome://browser/content/pbsecurity/pbsecurity.css" />
+    <link rel="stylesheet" href="chrome://browser/content/pbstart/pbstart.css" />
+    <script src="chrome://browser/content/pbsecurity/pbsecurity-host.js"></script>
+    <script src="chrome://browser/content/pbstart/pbstart.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header class="when">
+        <time id="clock" class="clock"></time>
+        <span id="date" class="date"></span>
+      </header>
+
+      <form id="search" class="search" role="search" autocomplete="off">
+        <label class="visually-hidden" for="q">Поиск или адрес</label>
+        <svg class="search-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="6.75" cy="6.75" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.2 10.2 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <input id="q" type="text" spellcheck="false" autofocus placeholder="Поиск или адрес" />
+        <span id="engine" class="engine"></span>
+      </form>
+
+      <section aria-labelledby="fav-title">
+        <div class="head">
+          <h2 id="fav-title">Быстрый доступ</h2>
+          <button id="edit" type="button" class="textbtn" aria-pressed="false">Изменить</button>
+        </div>
+        <ul id="tiles" class="tiles"></ul>
+        <form id="add" class="add" hidden>
+          <label>Адрес <input id="add-url" type="text" inputmode="url" placeholder="example.com" spellcheck="false" /></label>
+          <label>Название <input id="add-title" type="text" placeholder="по желанию" /></label>
+          <button type="submit" class="textbtn strong">Добавить</button>
+          <button id="reset" type="button" class="textbtn">Вернуть стандартные</button>
+          <p id="add-error" class="muted note" role="alert"></p>
+        </form>
+      </section>
+
+      <section id="often" aria-labelledby="often-title" hidden>
+        <div class="head"><h2 id="often-title">Часто открываете</h2></div>
+        <ul id="often-tiles" class="tiles"></ul>
+      </section>
+    </main>
+  </body>
+</html>
