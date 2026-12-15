@@ -6,8 +6,9 @@ without arguments (taskbar, start menu, links from other programs) always used %
 the profile list of an installed Firefox.
 
 The fix, in place and checked:
-  * the two pointers "vendor" and "name" of that structure already have relocation entries, so they are only
+  * the pointers "vendor" and "name" of that structure already have relocation entries, so they are only
     repointed (no change to the relocation table, no new section);
+  * the third pointer (remoting name, so that a running Firefox does not answer for us) is repointed the same way;
   * the text they point to is written over the beginning of an error message of firefox.exe that is never shown
     in normal use ("PersonalBrowser", and the empty string is the terminator of the same text);
   * the result is checked by reading the structure back (ID, version and build id must still be intact).
@@ -102,7 +103,8 @@ def find_struct(vendor, name, remoting):
                 continue
             base = off - 40
             ptrs = struct.unpack_from('<QQQ', data, base)
-            if (cstring(ptrs[0]), cstring(ptrs[1]), cstring(ptrs[2])) == (vendor, name, remoting):
+            strings = (cstring(ptrs[0]), cstring(ptrs[1]), cstring(ptrs[2]))
+            if strings[0] == vendor and strings[1] == name and (strings[2] or b'').startswith(remoting):
                 out.append(base)
     return out
 
@@ -149,17 +151,19 @@ for msg in (b'Incorrect number of arguments passed to -app',
         print('patch-appdata: using the message %r' % msg)
         break
 if spot is None:
+    for msg in (b'Incorrect number of arguments passed to -app', b"Couldn't initialize the broker services.\n", b"Couldn't set %s.\n", b'Incorrect number of arguments'):
+        print('patch-appdata: %r found %d time(s)' % (msg, len(literals(msg))))
     fail('no unused message found to hold the text')
 
 spot_va = va_of_off(spot)
 data[spot:spot + len(text)] = text
 empty_va = spot_va + len(NAME)  # the terminating zero of the text: an empty string
-struct.pack_into('<QQ', data, base, empty_va, spot_va)
+struct.pack_into('<QQQ', data, base, empty_va, spot_va, spot_va)
 
 # Read it back.
 check = struct.unpack_from('<QQQQQQQ', data, base)
 back = [cstring(p) for p in check]
-if back[0] != b'' or back[1] != NAME.encode() or back[5] != WANTED_ID or back[2] != b'firefox':
+if back[0] != b'' or back[1] != NAME.encode() or back[2] != NAME.encode() or back[5] != WANTED_ID:
     fail('read-back failed: %r' % (back,))
 open(PATH, 'wb').write(data)
 print('patch-appdata: vendor="" name="%s" (structure at file offset 0x%x, image base 0x%x); version %s build %s'
