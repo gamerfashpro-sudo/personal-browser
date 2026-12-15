@@ -141,7 +141,7 @@ jobs:
             Publish-Note error 'Version' "built $version, pinned tag $($pin.tag)"
             exit 1
           }
-          ./scripts/ci/webdriver-check.ps1 -Binary "$dir\firefox.exe" -ExpectedVersion $version -ExpectBrand 'Personal Browser' -ExpectLocale ru -ProfileDir "$env:APPDATA\PersonalBrowser\Profile"
+          ./scripts/ci/webdriver-check.ps1 -Binary "$dir\firefox.exe" -ExpectedVersion $version -ExpectBrand 'Personal Browser' -ExpectLocale ru -ProfileDir "$env:APPDATA\PersonalBrowser\Profile" -ExpectOwnAppData
 
           # Update over the existing installation, the way the built-in updater does it (see the script).
           ./scripts/ci/update-check.ps1 -Installer $env:INSTALLER -Dir $dir

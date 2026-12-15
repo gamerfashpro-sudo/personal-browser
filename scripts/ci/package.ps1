@@ -25,8 +25,8 @@ $ini = Get-Content (Join-Path $appDir 'application.ini') -Raw
 $version = [regex]::Match($ini, '(?m)^Version=(.+)$').Groups[1].Value.Trim()
 Publish-Note notice 'application.ini' (($ini -split "`r?`n" | Where-Object { $_ -match '^(Name|Vendor|Version|BuildID|RemotingName|Profile)=' }) -join '; ')
 
-# Our own profile folder and remoting name. Without them a start without "-profile" (the taskbar icon, links from other
-# programs) opens the profile of an installed Firefox, and a running Firefox answers instead of us.
+# Our own profile folder and remoting name in application.ini. firefox.exe reads this file only when it is started
+# with "-app"; the normal start uses data compiled into the exe, which is patched further down.
 $iniPath = Join-Path $appDir 'application.ini'
 $iniText = [IO.File]::ReadAllText($iniPath)
 $iniNl = if ($iniText.Contains("`r`n")) { "`r`n" } else { "`n" }
@@ -140,6 +140,13 @@ foreach ($pair in @(@('firefox.exe', 'Personal Browser'), @('private_browsing.ex
     & $rcexe $target --set-icon "$repo\branding\pb.ico" --set-version-string FileDescription $pair[1] --set-version-string ProductName 'Personal Browser' --set-version-string CompanyName 'Personal Browser' --set-version-string InternalName 'Personal Browser'
     if ($LASTEXITCODE -ne 0) { throw "rcedit failed on $($pair[0]): $LASTEXITCODE" }
 }
+# firefox.exe takes the vendor / name / profile folder from data compiled into the file, not from application.ini
+# (that file is only read with "-app"). Without this, every start without arguments (taskbar, start menu, links
+# from other programs) opens the profile list of an installed Firefox. Fails the build if the layout is unexpected.
+$py = if (Test-Path 'C:\mozilla-build\python3\python.exe') { 'C:\mozilla-build\python3\python.exe' } else { 'python' }
+$patchOut = & $py (Join-Path $repo 'scripts\ci\patch-appdata.py') (Join-Path $appDir 'firefox.exe') 2>&1
+if ($LASTEXITCODE -ne 0) { throw ('patch-appdata failed: ' + (($patchOut | ForEach-Object { "$_" }) -join ' | ')) }
+Publish-Note notice 'App data patch' (($patchOut | ForEach-Object { "$_" }) -join "`n")
 Add-Type -AssemblyName System.Drawing
 function Get-MeanColor([System.Drawing.Bitmap]$Bitmap) {
     $r = 0; $g = 0; $b = 0; $n = 0
