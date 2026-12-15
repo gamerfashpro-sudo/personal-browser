@@ -805,18 +805,19 @@ const done = arguments[arguments.length - 1];
       // diagnostics: does the search service answer, in the browser window and inside the page, and does the
       // icon service know the default sites?
       const diag = {};
-      const probe = async (label, S) => {
+      const probe = async (label, win) => {
         const r = {};
         try {
-          await S.search.init(); r.init = "ok";
-          const e = await S.search.getDefault(); r.def = e.name;
+          const S = win.ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs").SearchService;
+          await S.init(); r.init = "ok";
+          const e = await S.getDefault(); r.def = e.name;
           r.sub = e.getSubmission("hello world").uri.spec;
-          r.n = (await S.search.getEngines()).length;
+          r.n = (await S.getEngines()).length;
         } catch (x) { r.error = String(x).slice(0, 300); }
         diag[label] = r;
       };
-      await probe("chrome", Services);
-      await probe("page", doc.defaultView.Services);
+      await probe("chrome", window);
+      await probe("page", doc.defaultView);
       diag.pageError = doc.documentElement.dataset.searchError || "";
       try {
         const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
