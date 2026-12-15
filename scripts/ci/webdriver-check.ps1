@@ -802,6 +802,30 @@ const done = arguments[arguments.length - 1];
     out.pages[addr] = r;
     if (addr == "about:newtab" && doc) {
       out.png = shot();
+      // diagnostics: does the search service answer, in the browser window and inside the page, and does the
+      // icon service know the default sites?
+      const diag = {};
+      const probe = async (label, S) => {
+        const r = {};
+        try {
+          await S.search.init(); r.init = "ok";
+          const e = await S.search.getDefault(); r.def = e.name;
+          r.sub = e.getSubmission("hello world").uri.spec;
+          r.n = (await S.search.getEngines()).length;
+        } catch (x) { r.error = String(x).slice(0, 300); }
+        diag[label] = r;
+      };
+      await probe("chrome", Services);
+      await probe("page", doc.defaultView.Services);
+      diag.pageError = doc.documentElement.dataset.searchError || "";
+      try {
+        const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+        for (const u of ["https://github.com/", "https://ru.wikipedia.org/"]) {
+          const f = await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(u));
+          diag["icon " + u] = f ? f.uri.spec : null;
+        }
+      } catch (x) { diag.iconError = String(x).slice(0, 300); }
+      out.diag = diag;
       const w = doc.defaultView;
       const P = w.PbStart;
       out.resolve = {
@@ -862,6 +886,7 @@ const done = arguments[arguments.length - 1];
     $sp = $spRaw | ConvertFrom-Json
     if ($sp.error) { throw "start page script failed: $($sp.error) $($sp.stack)" }
     if ($sp.png) { [IO.File]::WriteAllBytes((Join-Path (Get-Location) "out\startpage.png"), [Convert]::FromBase64String($sp.png.Substring($sp.png.IndexOf(',') + 1))) }
+    Publish-Note notice 'Start page diagnostics' ($sp.diag | ConvertTo-Json -Compress -Depth 5)
     $results += "start page: $($sp.pages | ConvertTo-Json -Compress -Depth 4)"
     $results += "start page behaviour: resolve=$($sp.resolve | ConvertTo-Json -Compress) opened=$($sp.opened | ConvertTo-Json -Compress) submit=[$($sp.submitWords)] [$($sp.submitSite)] [$($sp.submitScript)] add: before=$($sp.before) bad=$($sp.badAddCount) '$($sp.badAddError)' added=$($sp.afterAdd) stored=$($sp.stored) removed=$($sp.afterRemove) reset=$($sp.afterReset)/$($sp.resetCleared)"
     foreach ($addr in 'about:newtab', 'about:home', 'about:pbstart') {
