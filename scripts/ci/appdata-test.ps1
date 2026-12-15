@@ -30,8 +30,10 @@ function Start-NoArgs {
 }
 
 # 1. The patch.
-python scripts/ci/patch-appdata.py $exe
-if ($LASTEXITCODE -ne 0) { Fail 'the patch did not apply'; exit 1 }
+$patchOut = & python scripts/ci/patch-appdata.py $exe 2>&1
+$patchCode = $LASTEXITCODE
+Publish-Note notice 'patch-appdata' (($patchOut | ForEach-Object { "$_" }) -join "`n")
+if ($patchCode -ne 0) { Fail 'the patch did not apply'; exit 1 }
 
 # 2. Our own check on the patched file (explicit profile, as the build does).
 try {
